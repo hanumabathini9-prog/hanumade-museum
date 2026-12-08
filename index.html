@@ -1135,6 +1135,63 @@
       return tex;
     }
 
+
+    // Original diagram artwork for the public vault; nothing is fetched from an image host.
+    const VAULT_ART = [
+      ['Field of play','The court','Flight path','The pitch','Racing line','Apex and exit','The diamond'],
+      ['Motion study','Backlift','Jump shot','First touch','Corner entry','Lean angle','Power swing'],
+      ['Equipment','Willow grain','Panel and seam','Boot and stud','Wheel assembly','Tire contact','Stitch pattern'],
+      ['The finish','The follow-through','The release','The strike','The flag','The exit','The follow-through'],
+      ['Perspective','From the pavilion','From the baseline','From the stand','From the pit wall','From the grandstand','From behind home'],
+      ['Geometry','The crease','The arc','The box','Circuit plan','Banked turn','The basepaths'],
+      ['Rhythm','The run-up','The fast break','The buildup','The lap','The chase','The windup'],
+      ['Legacy','Cricket studies','Basketball studies','Football studies','Formula 1 studies','MotoGP studies','Baseball studies']
+    ];
+    const VAULT_SPORT = {cricket:1,basketball:2,football:3,f1:4,motogp:5,baseball:6};
+    function createVaultArtwork(athlete, arch, i) {
+      const canvas=document.createElement('canvas');canvas.width=448;canvas.height=640;
+      const ctx=canvas.getContext('2d'), a=arch.accentHex;
+      const title=VAULT_ART[i][VAULT_SPORT[athlete.sport]]||VAULT_ART[i][0];
+      const dark=ctx.createLinearGradient(0,40,448,610);
+      dark.addColorStop(0,i%2?'#262216':'#101c23');dark.addColorStop(.56,'#18232b');dark.addColorStop(1,'#0c0d12');
+      ctx.fillStyle=dark;ctx.fillRect(0,0,448,640);
+      ctx.strokeStyle=a;ctx.lineWidth=1.5;ctx.strokeRect(18,18,412,604);
+      ctx.fillStyle=a;ctx.font='600 17px "JetBrains Mono",monospace';
+      ctx.fillText('OBJECT STUDIES  /  '+String(i+1).padStart(2,'0'),35,55);
+      ctx.fillStyle='#f8eedb';ctx.font='600 45px "Cormorant Garamond",Georgia,serif';
+      ctx.fillText(title,35,106,378);
+      ctx.save();ctx.translate(224,310);ctx.strokeStyle=a;ctx.fillStyle=a;ctx.lineWidth=3;
+      ctx.lineCap='round';ctx.lineJoin='round';
+      const path=(pts,close=false)=>{ctx.beginPath();pts.forEach(([x,y],n)=>n?ctx.lineTo(x,y):ctx.moveTo(x,y));if(close)ctx.closePath();ctx.stroke();};
+      const arc=(x,y,r,start=0,end=Math.PI*2)=>{ctx.beginPath();ctx.arc(x,y,r,start,end);ctx.stroke();};
+      const dot=(x,y,r=5)=>{ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();};
+      ctx.globalAlpha=.19;
+      for(let g=-150;g<=150;g+=30){path([[-158,g],[158,g]]);path([[g,-155],[g,155]]);}
+      ctx.globalAlpha=.92;
+      switch(i){
+        case 0: {
+          if(athlete.sport==='baseball'){path([[0,-133],[133,0],[0,133],[-133,0]],true);arc(0,5,82,Math.PI,0);dot(0,0,8);}
+          else if(athlete.sport==='cricket'){ctx.beginPath();ctx.ellipse(0,0,128,155,0,0,7);ctx.stroke();ctx.strokeRect(-28,-92,56,184);path([[-50,-65],[50,-65]]);path([[-50,65],[50,65]]);}
+          else if(athlete.sport==='f1'||athlete.sport==='motogp'){path([[-122,63],[-138,-31],[-102,-110],[-51,-131],[94,-94],[122,-40],[87,-12],[43,-47],[-4,-22],[21,52],[80,91],[62,127],[-34,131],[-122,63]]);dot(70,90,8);}
+          else {ctx.strokeRect(-117,-140,234,280);path([[-117,0],[117,0]]);arc(0,0,40);ctx.strokeRect(-58,-140,116,64);ctx.strokeRect(-58,76,116,64);}
+          break;
+        }
+        case 1: {ctx.rotate(-.48);for(let k=0;k<6;k++){ctx.globalAlpha=.23+k*.13;arc(-17,37,43+k*14,Math.PI*1.04,Math.PI*1.75);dot(14+k*11,-77+k*13,4);}break;}
+        case 2: {ctx.rotate(-.55);ctx.strokeRect(-31,-110,62,188);ctx.strokeRect(-13,78,26,53);for(let k=-22;k<=22;k+=11)path([[k,-94],[k,56]]);path([[-111,-112],[-111,110]]);path([[-118,-108],[-102,-108]]);path([[-118,107],[-102,107]]);break;}
+        case 3: {for(let k=0;k<8;k++){const t=k*Math.PI/4;path([[Math.cos(t)*70,Math.sin(t)*70],[Math.cos(t)*146,Math.sin(t)*146]]);}arc(0,0,53);arc(0,0,16);break;}
+        case 4: {const points=[[-155,62],[-76,-56],[4,36],[77,-89],[150,35]];path(points);path([[-155,78],[150,78]]);for(const pt of points)dot(...pt,7);break;}
+        case 5: {ctx.rotate(.20);for(let r=24;r<150;r+=26)arc(0,0,r);path([[-154,0],[154,0]]);path([[0,-153],[0,153]]);dot(0,0,10);break;}
+        case 6: {path([[-138,93],[135,-94]]);for(let k=0;k<7;k++){let xx=-139+k*43,yy=91-k*29;dot(xx,yy,5+k*.65);path([[xx,yy-35],[xx,yy+35]]);}break;}
+        case 7: {ctx.rotate(-.2);path([[-96,-120],[96,-120],[105,86],[0,136],[-105,86]],true);path([[-75,-86],[75,-86],[76,69],[0,107],[-76,69]],true);arc(0,0,43);path([[-29,0],[-10,20],[35,-28]]);break;}
+      }
+      ctx.restore();
+      ctx.strokeStyle=a+'88';ctx.beginPath();ctx.moveTo(35,517);ctx.lineTo(412,517);ctx.stroke();
+      ctx.fillStyle='#f8eedb';ctx.font='600 37px "Cormorant Garamond",Georgia,serif';ctx.fillText(athlete.name,35,563,375);
+      ctx.fillStyle=a;ctx.font='500 16px "JetBrains Mono",monospace';
+      ctx.fillText(arch.label.toUpperCase()+'  /  ORIGINAL ILLUSTRATION',35,596,378);
+      const t=new THREE.CanvasTexture(canvas); t.colorSpace=THREE.SRGBColorSpace; return t;
+    }
+
     // Sculpted 3D Artifacts for All 6 Sports
     function buildArtifact3D(artifactId) {
       const g = new THREE.Group();
@@ -1796,6 +1853,32 @@
         const vaultLight = new THREE.PointLight(0xffe6bd, 18, 24, 1.4);
         vaultLight.position.set(0, 5.2, VAULT_Z);
         museumGroup.add(vaultLight);
+
+        // Keep two clear passages along the hallway axis and all pictures beyond the pedestals.
+        const vaultRing = new THREE.Group();
+        vaultRing.name = 'Vault illustrated exhibition ring';
+        const ringRadius = 5.65, ringZ = VAULT_Z - 1.35;
+        const panelGeometry = new THREE.PlaneGeometry(1.58,2.24);
+        const frameGeometry = new THREE.BoxGeometry(1.72,2.40,.105);
+        const baseGeometry = new THREE.BoxGeometry(1.35,.055,.34);
+        const trimMaterial = new THREE.MeshBasicMaterial({color:arch.accentHex,transparent:true,opacity:.34});
+        [40,72,107,143,217,253,288,320].forEach((degrees,i)=>{
+          const theta=THREE.MathUtils.degToRad(degrees);
+          const panel=new THREE.Group();
+          panel.position.set(Math.sin(theta)*ringRadius,2.40,ringZ+Math.cos(theta)*ringRadius);
+          panel.rotation.y=theta+Math.PI;
+          const frame=new THREE.Mesh(frameGeometry,frameMat);
+          const face=new THREE.Mesh(panelGeometry,new THREE.MeshBasicMaterial({map:createVaultArtwork(found,arch,i),toneMapped:false}));
+          face.position.z=.061;
+          const rail=new THREE.Mesh(baseGeometry,trimMaterial);
+          rail.position.set(0,-1.25,.03);
+          panel.add(frame,face,rail);vaultRing.add(panel);
+        });
+        const floorInlay=new THREE.Mesh(new THREE.RingGeometry(4.83,4.87,96),trimMaterial);
+        floorInlay.position.set(0,.013,ringZ);
+        floorInlay.rotation.x=-Math.PI/2;
+        vaultRing.add(floorInlay);
+        museumGroup.add(vaultRing);
 
         arch.artifacts.forEach((artSpec, idx) => {
           const xPos = idx === 0 ? -2.7 : 2.7;
@@ -2488,7 +2571,7 @@
         btn.addEventListener('click', () => {
           if (activeInspect) closeInspect();
           const t = WING_TARGETS[btn.dataset.wing];
-          if (t !== undefined) { targetSplineT = t; targetYaw = btn.dataset.wing === 'vault' ? Math.atan2(-2.7,5.5) : 0; targetPitch = 0; }
+          if (t !== undefined) { targetSplineT = t; targetYaw = btn.dataset.wing === 'vault' && compactInspect.matches ? Math.atan2(-2.7,5.5) : 0; targetPitch = 0; }
         });
       });
 
