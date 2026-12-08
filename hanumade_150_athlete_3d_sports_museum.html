@@ -1,0 +1,2373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>HANUMADE · 150-ATHLETE 3D SPORTS MUSEUM</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Editorial Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Three.js Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --accent: #d4af37;
+    }
+
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #09090d;
+      color: #f4f1ea;
+      font-family: 'Inter', sans-serif;
+    }
+
+    .font-serif-editorial { font-family: 'Cormorant Garamond', Georgia, serif; }
+    .font-mono-plaque { font-family: 'JetBrains Mono', monospace; }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    .museum-vignette {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+      background: radial-gradient(circle at 50% 50%, transparent 50%, rgba(4, 4, 8, 0.72) 100%);
+    }
+
+    #hover-prompt {
+      position: fixed;
+      pointer-events: none;
+      z-index: 25;
+      transform: translate(-50%, -50%);
+      transition: opacity 0.16s ease;
+    }
+
+    /* Incident Detail Card / Side Drawer */
+    #inspect-panel {
+      transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.32s ease;
+    }
+    #inspect-panel.panel-hidden {
+      transform: translateX(110%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    #inspect-panel.panel-visible {
+      transform: translateX(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    /* Modals & Overlays */
+    .overlay-shell {
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+    .overlay-hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+    .overlay-visible {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+    }
+
+    .custom-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+    .custom-scroll::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.03); }
+    .custom-scroll::-webkit-scrollbar-thumb { background: rgba(212, 175, 55, 0.38); border-radius: 6px; }
+
+    .wing-btn.active, .sport-tab.active, .option-pill.active {
+      border-color: rgba(212, 175, 55, 0.75);
+      background-color: rgba(212, 175, 55, 0.18);
+      color: #fef08a;
+    }
+
+    input, select {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 3D WebGL Viewport -->
+  <div id="canvas-container"></div>
+  <div class="museum-vignette"></div>
+
+  <!-- WebGL Fallback -->
+  <div id="webgl-error" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-[#09090d] p-6 text-center">
+    <div class="max-w-md rounded-2xl border border-amber-500/25 bg-zinc-950 p-8 shadow-2xl">
+      <p class="font-mono-plaque text-xs uppercase tracking-[0.25em] text-amber-400">3D Renderer Unavailable</p>
+      <h2 class="mt-3 font-serif-editorial text-3xl text-stone-100">WebGL Required</h2>
+      <p class="mt-3 text-sm text-stone-400">Please enable hardware acceleration or open this exhibition in a WebGL-capable browser.</p>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- HANUMADE 150-ATHLETE DIRECTORY OVERLAY                                -->
+  <!-- ===================================================================== -->
+  <div id="directory-overlay" class="overlay-shell overlay-visible fixed inset-0 z-40 flex flex-col bg-[#08080c]/95 backdrop-blur-xl">
+    <!-- Top Header -->
+    <div class="border-b border-stone-800/90 px-5 py-4 sm:px-8 sm:py-5">
+      <div class="mx-auto flex max-w-7xl flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div>
+          <div class="inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1">
+            <span class="h-1.5 w-1.5 rounded-full bg-amber-400"></span>
+            <span class="font-mono-plaque text-[10px] uppercase tracking-[0.24em] text-amber-200">HanuMade · 150 Legends · 24 Incidents Per Wing</span>
+          </div>
+          <h1 class="mt-2 font-serif-editorial text-3xl font-semibold tracking-wide text-stone-100 sm:text-5xl">
+            THE 150 ARCHIVE · 3D MUSEUM
+          </h1>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <div class="relative flex-1 sm:w-64 sm:flex-none">
+            <input id="roster-search" type="text" placeholder="Search 150 athletes..." class="w-full rounded-full border border-stone-700 bg-zinc-950/90 px-4 py-2.5 text-xs text-stone-100 placeholder-stone-500 outline-none focus:border-amber-400/70" />
+          </div>
+          <button id="btn-random-athlete" class="rounded-full border border-stone-700 bg-stone-900/90 px-4 py-2.5 font-mono-plaque text-[10px] uppercase tracking-[0.18em] text-stone-200 transition hover:border-amber-400/60 hover:text-amber-200">
+            Random Wing
+          </button>
+          <button id="btn-enter-current" class="rounded-full border border-amber-400/65 bg-amber-500/20 px-5 py-2.5 font-mono-plaque text-[10px] uppercase tracking-[0.2em] text-amber-100 transition hover:bg-amber-500/30">
+            Enter Gallery →
+          </button>
+        </div>
+      </div>
+
+      <!-- Sport Filter Tabs -->
+      <div id="sport-tabs" class="mx-auto mt-4 flex max-w-7xl flex-wrap items-center gap-1.5">
+        <button data-sport="all" class="sport-tab active rounded-full border border-stone-800 bg-stone-900/70 px-3.5 py-1.5 font-mono-plaque text-[10px] uppercase tracking-[0.16em] text-stone-300 transition hover:text-amber-200">All (150)</button>
+        <button data-sport="cricket" class="sport-tab rounded-full border border-stone-800 bg-stone-900/70 px-3.5 py-1.5 font-mono-plaque text-[10px] uppercase tracking-[0.16em] text-stone-300 transition hover:text-amber-200">Cricket (25)</button>
+        <button data-sport="basketball" class="sport-tab rounded-full border border-stone-800 bg-stone-900/70 px-3.5 py-1.5 font-mono-plaque text-[10px] uppercase tracking-[0.16em] text-stone-300 transition hover:text-amber-200">Basketball (25)</button>
+        <button data-sport="football" class="sport-tab rounded-full border border-stone-800 bg-stone-900/70 px-3.5 py-1.5 font-mono-plaque text-[10px] uppercase tracking-[0.16em] text-stone-300 transition hover:text-amber-200">Football (25)</button>
+        <button data-sport="f1" class="sport-tab rounded-full border border-stone-800 bg-stone-900/70 px-3.5 py-1.5 font-mono-plaque text-[10px] uppercase tracking-[0.16em] text-stone-300 transition hover:text-amber-200">Formula 1 (25)</button>
+        <button data-sport="motogp" class="sport-tab rounded-full border border-stone-800 bg-stone-900/70 px-3.5 py-1.5 font-mono-plaque text-[10px] uppercase tracking-[0.16em] text-stone-300 transition hover:text-amber-200">MotoGP (25)</button>
+        <button data-sport="baseball" class="sport-tab rounded-full border border-stone-800 bg-stone-900/70 px-3.5 py-1.5 font-mono-plaque text-[10px] uppercase tracking-[0.16em] text-stone-300 transition hover:text-amber-200">Baseball (25)</button>
+      </div>
+    </div>
+
+    <!-- Roster Grid -->
+    <div class="custom-scroll flex-1 overflow-y-auto px-5 py-5 sm:px-8">
+      <div id="roster-grid" class="mx-auto grid max-w-7xl grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- TOP HUD                                                               -->
+  <!-- ===================================================================== -->
+  <header id="hud-header" class="pointer-events-none fixed left-0 top-0 z-20 flex w-full items-start justify-between gap-3 p-4 opacity-0 transition-opacity duration-500 sm:p-6">
+    <div class="pointer-events-auto">
+      <div class="flex items-center gap-2">
+        <span id="hud-sport-badge" class="rounded-full border border-amber-400/40 bg-zinc-950/85 px-2.5 py-0.5 font-mono-plaque text-[9px] uppercase tracking-[0.2em] text-amber-300 backdrop-blur-md">CRICKET</span>
+        <span id="hud-arch-label" class="hidden font-mono-plaque text-[10px] uppercase tracking-[0.18em] text-stone-400 sm:inline">OBSIDIAN BRUTALIST GALLERY</span>
+      </div>
+      <h2 id="hud-athlete-name" class="mt-1 font-serif-editorial text-2xl font-semibold tracking-wide text-stone-100 drop-shadow sm:text-3xl">VIRAT KOHLI</h2>
+      <p id="current-zone-label" class="font-mono-plaque text-[10px] uppercase tracking-[0.22em] text-amber-400/90">01 · 24-IMAGE INCIDENT HALL</p>
+    </div>
+
+    <div class="pointer-events-auto flex flex-wrap items-center justify-end gap-2">
+      <button id="btn-open-index" class="rounded-full border border-stone-700/90 bg-zinc-950/85 px-3.5 py-2 font-mono-plaque text-[10px] uppercase tracking-[0.16em] text-stone-200 backdrop-blur-md transition hover:border-amber-400/60 hover:text-amber-200">
+        24 Incidents
+      </button>
+      <button id="btn-open-directory" class="rounded-full border border-stone-700/90 bg-zinc-950/85 px-3.5 py-2 font-mono-plaque text-[10px] uppercase tracking-[0.16em] text-stone-200 backdrop-blur-md transition hover:border-amber-400/60 hover:text-amber-200">
+        150 Roster
+      </button>
+      <button id="btn-open-cart" class="inline-flex items-center gap-2 rounded-full border border-amber-400/50 bg-amber-500/15 px-3.5 py-2 font-mono-plaque text-[10px] uppercase tracking-[0.16em] text-amber-100 backdrop-blur-md transition hover:bg-amber-500/25">
+        <span>Print Bag</span>
+        <span id="cart-badge" class="rounded-full bg-amber-400 px-1.5 py-0.5 text-[9px] font-bold text-zinc-950">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- Toast Notification -->
+  <div id="toast-pill" class="pointer-events-none fixed left-1/2 top-20 z-50 -translate-x-1/2 rounded-full border border-amber-400/45 bg-zinc-950/92 px-5 py-2 font-mono-plaque text-[11px] uppercase tracking-[0.16em] text-amber-200 opacity-0 shadow-2xl backdrop-blur-md transition-opacity duration-300">
+    Updated
+  </div>
+
+  <!-- Hover Reticle -->
+  <div id="hover-prompt" class="opacity-0">
+    <div class="flex items-center gap-2 rounded-full border border-amber-300/70 bg-zinc-950/92 px-3.5 py-1.5 shadow-xl backdrop-blur-md">
+      <span class="h-2 w-2 animate-pulse rounded-full bg-amber-400"></span>
+      <span id="hover-prompt-text" class="font-mono-plaque text-[10px] uppercase tracking-[0.2em] text-amber-100">Click to Open Incident Card</span>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- INCIDENT DETAIL CARD (OPENS WHEN CLICKING ANY OF THE 24 IMAGES)       -->
+  <!-- ===================================================================== -->
+  <aside id="inspect-panel" class="panel-hidden custom-scroll fixed bottom-0 right-0 top-0 z-30 flex w-full max-w-lg flex-col justify-between overflow-y-auto border-l border-amber-500/25 bg-[#0a0a0f]/95 p-5 shadow-2xl backdrop-blur-2xl sm:p-7">
+    <div>
+      <!-- Top Controls -->
+      <div class="flex items-center justify-between gap-2 border-b border-stone-800 pb-3.5">
+        <span id="plaque-bay" class="font-mono-plaque text-[10px] uppercase tracking-[0.22em] text-amber-400">INCIDENT 01 / 24</span>
+        <div class="flex items-center gap-1.5">
+          <button id="btn-hide-info" class="rounded-full border border-stone-700 bg-stone-900/80 px-3 py-1.5 font-mono-plaque text-[10px] uppercase tracking-[0.14em] text-stone-300 transition hover:border-amber-400/50 hover:text-amber-200">
+            Hide Card
+          </button>
+          <button id="btn-step-back" class="rounded-full border border-stone-700 bg-stone-900/80 px-3 py-1.5 font-mono-plaque text-[10px] uppercase tracking-[0.14em] text-stone-300 transition hover:border-amber-400/50 hover:text-amber-200">
+            Close (ESC)
+          </button>
+        </div>
+      </div>
+
+      <!-- Incident Image Preview Banner (for Poster Exhibits) -->
+      <div id="incident-photo-wrap" class="relative mt-4 overflow-hidden rounded-xl border border-amber-500/25 bg-zinc-900">
+        <img id="incident-photo-img" alt="Archival Exhibit" class="h-52 w-full object-cover object-top" />
+        <div class="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/45 to-transparent p-3">
+          <div class="flex items-center justify-between gap-2">
+            <span id="incident-date-pill" class="rounded-full border border-amber-400/40 bg-black/70 px-2.5 py-0.5 font-mono-plaque text-[9px] uppercase tracking-[0.18em] text-amber-200">28 FEB 2012</span>
+            <span id="incident-venue-pill" class="font-mono-plaque text-[9px] uppercase tracking-[0.14em] text-stone-300">BELLERIVE OVAL</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Incident Title & Story -->
+      <div class="mt-4">
+        <h2 id="plaque-title" class="font-serif-editorial text-3xl font-semibold leading-tight text-stone-100 sm:text-4xl">
+          INCIDENT TITLE
+        </h2>
+        <p id="plaque-subtitle" class="mt-1 font-mono-plaque text-[11px] uppercase tracking-[0.15em] text-amber-300/90">
+          EVENT · OPPOSITION
+        </p>
+
+        <div class="mt-4 rounded-xl border border-stone-800/90 bg-stone-900/45 p-4">
+          <p class="font-mono-plaque text-[9px] uppercase tracking-[0.22em] text-amber-400/90">What Happened · Curatorial Incident Report</p>
+          <p id="plaque-desc" class="mt-2 text-sm leading-relaxed text-stone-200/95">
+            Incident narrative loading...
+          </p>
+        </div>
+      </div>
+
+      <!-- Telemetry / Key Incident Facts -->
+      <div id="plaque-stats" class="mt-4 grid grid-cols-2 gap-2.5"></div>
+
+      <!-- 3D Artifact Controls (Only for 3D Equipment Vault Pedestals) -->
+      <div id="artifact-rotate-box" class="mt-5 hidden space-y-4 rounded-xl border border-amber-500/25 bg-amber-500/[0.06] p-4">
+        <div>
+          <div class="flex items-center justify-between">
+            <p class="font-mono-plaque text-[10px] uppercase tracking-[0.18em] text-amber-300">360° Turntable Spin</p>
+            <span class="font-mono-plaque text-[10px] text-stone-400">Drag 3D Canvas</span>
+          </div>
+          <input id="artifact-rotate-slider" type="range" min="0" max="360" value="0" class="mt-2 w-full cursor-pointer accent-amber-400" />
+        </div>
+        <div class="border-t border-amber-500/15 pt-3">
+          <div class="flex items-center justify-between">
+            <p class="font-mono-plaque text-[10px] uppercase tracking-[0.18em] text-amber-300">Close-Up Zoom</p>
+            <span class="font-mono-plaque text-[10px] text-stone-400">Or Scroll Wheel</span>
+          </div>
+          <input id="artifact-zoom-slider" type="range" min="0.85" max="2.1" step="0.02" value="1.32" class="mt-2 w-full cursor-pointer accent-amber-400" />
+        </div>
+      </div>
+
+      <!-- HanuMade Archival Print Storefront (For Framed Images) -->
+      <div id="print-shop-box" class="mt-5 rounded-xl border border-amber-500/30 bg-gradient-to-br from-amber-500/[0.09] to-zinc-950 p-4">
+        <div class="flex items-center justify-between">
+          <span class="font-mono-plaque text-[10px] uppercase tracking-[0.2em] text-amber-300">HanuMade Archival Print</span>
+          <span id="print-price-display" class="font-serif-editorial text-2xl font-semibold text-amber-200">$195</span>
+        </div>
+
+        <p class="mt-2 font-mono-plaque text-[9px] uppercase tracking-[0.18em] text-stone-400">Edition Format</p>
+        <div id="size-options" class="mt-1.5 grid grid-cols-3 gap-1.5">
+          <button data-size="A2 Fine Print" data-price="85" class="option-pill rounded-lg border border-stone-800 bg-zinc-950/80 px-2 py-2 font-mono-plaque text-[9px] uppercase text-stone-300 transition">A2 · $85</button>
+          <button data-size="A1 Framed" data-price="195" class="option-pill active rounded-lg border border-stone-800 bg-zinc-950/80 px-2 py-2 font-mono-plaque text-[9px] uppercase text-stone-300 transition">A1 Framed · $195</button>
+          <button data-size="Collector Canvas" data-price="340" class="option-pill rounded-lg border border-stone-800 bg-zinc-950/80 px-2 py-2 font-mono-plaque text-[9px] uppercase text-stone-300 transition">Canvas · $340</button>
+        </div>
+
+        <p class="mt-3 font-mono-plaque text-[9px] uppercase tracking-[0.18em] text-stone-400">Gallery Frame Finish</p>
+        <div id="frame-options" class="mt-1.5 grid grid-cols-3 gap-1.5">
+          <button data-frame="Obsidian" class="option-pill active rounded-lg border border-stone-800 bg-zinc-950/80 px-2 py-1.5 font-mono-plaque text-[9px] uppercase text-stone-300 transition">Obsidian</button>
+          <button data-frame="Brushed Brass" class="option-pill rounded-lg border border-stone-800 bg-zinc-950/80 px-2 py-1.5 font-mono-plaque text-[9px] uppercase text-stone-300 transition">Brass</button>
+          <button data-frame="Walnut" class="option-pill rounded-lg border border-stone-800 bg-zinc-950/80 px-2 py-1.5 font-mono-plaque text-[9px] uppercase text-stone-300 transition">Walnut</button>
+        </div>
+
+        <div class="mt-3.5 flex gap-2">
+          <button id="btn-add-to-bag" class="flex-1 rounded-xl border border-amber-400/60 bg-amber-500/20 py-2.5 font-mono-plaque text-[10px] uppercase tracking-[0.18em] text-amber-100 transition hover:bg-amber-500/30">
+            Add Print to Bag
+          </button>
+          <button id="btn-buy-now" class="rounded-xl border border-stone-700 bg-stone-900 px-4 py-2.5 font-mono-plaque text-[10px] uppercase tracking-[0.18em] text-stone-200 transition hover:border-amber-400/60 hover:text-amber-200">
+            Buy Now
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Prev / Next Incident Nav -->
+    <div class="mt-5 flex items-center justify-between gap-2.5 border-t border-stone-800 pt-4">
+      <button id="btn-prev-item" class="flex-1 rounded-xl border border-stone-800 bg-stone-900/80 px-4 py-2.5 font-mono-plaque text-[10px] uppercase tracking-[0.18em] text-stone-200 transition hover:border-amber-400/50 hover:text-amber-200">
+        ← Prev Incident
+      </button>
+      <button id="btn-next-item" class="flex-1 rounded-xl border border-stone-800 bg-stone-900/80 px-4 py-2.5 font-mono-plaque text-[10px] uppercase tracking-[0.18em] text-stone-200 transition hover:border-amber-400/50 hover:text-amber-200">
+        Next Incident →
+      </button>
+    </div>
+  </aside>
+
+  <!-- Floating Unobstructed View Controls (when Card is Hidden) -->
+  <div id="show-info-bar" class="fixed right-5 top-20 z-30 hidden items-center gap-2">
+    <button id="btn-show-info" class="rounded-full border border-amber-400/55 bg-zinc-950/90 px-4 py-2 font-mono-plaque text-[10px] uppercase tracking-[0.18em] text-amber-200 shadow-xl backdrop-blur-md hover:bg-amber-500/20">
+      Show Incident Card
+    </button>
+    <button id="btn-step-back-float" class="rounded-full border border-stone-700 bg-zinc-950/90 px-4 py-2 font-mono-plaque text-[10px] uppercase tracking-[0.18em] text-stone-300 shadow-xl backdrop-blur-md hover:border-amber-400/50">
+      Close (ESC)
+    </button>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- 24-INCIDENT QUICK INDEX MODAL                                         -->
+  <!-- ===================================================================== -->
+  <div id="index-modal" class="overlay-shell overlay-hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md">
+    <div class="flex max-h-[88vh] w-full max-w-5xl flex-col rounded-2xl border border-amber-500/30 bg-[#0d0d12] p-5 shadow-2xl sm:p-6">
+      <div class="flex items-center justify-between border-b border-stone-800 pb-4">
+        <div>
+          <p class="font-mono-plaque text-[10px] uppercase tracking-[0.24em] text-amber-400">Exhibition Catalogue · 24 Framed Works</p>
+          <h3 id="index-modal-title" class="mt-1 font-serif-editorial text-3xl text-stone-100">Virat Kohli · 24 Historic Incidents</h3>
+        </div>
+        <button id="btn-close-index" class="rounded-full border border-stone-700 px-3.5 py-1.5 font-mono-plaque text-[10px] uppercase tracking-[0.18em] text-stone-300 hover:border-amber-400/60 hover:text-amber-200">
+          Close
+        </button>
+      </div>
+      <div id="index-grid" class="custom-scroll mt-4 grid grid-cols-1 gap-2.5 overflow-y-auto pr-1 sm:grid-cols-2 lg:grid-cols-3"></div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- PRINT BAG / CHECKOUT MODAL                                            -->
+  <!-- ===================================================================== -->
+  <div id="cart-modal" class="overlay-shell overlay-hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-md">
+    <div class="relative w-full max-w-lg rounded-2xl border border-amber-500/30 bg-[#0e0e13] p-6 shadow-2xl">
+      <div class="flex items-center justify-between border-b border-stone-800 pb-4">
+        <div>
+          <p class="font-mono-plaque text-[10px] uppercase tracking-[0.22em] text-amber-400">HanuMade Editions</p>
+          <h3 class="mt-0.5 font-serif-editorial text-3xl text-stone-100">Collector's Print Bag</h3>
+        </div>
+        <button id="btn-close-cart" class="rounded-full border border-stone-700 px-3 py-1.5 font-mono-plaque text-[10px] uppercase text-stone-300 hover:border-amber-400/60">Close</button>
+      </div>
+
+      <div id="cart-items" class="custom-scroll mt-4 max-h-64 space-y-2.5 overflow-y-auto pr-1"></div>
+
+      <div class="mt-5 border-t border-stone-800 pt-4">
+        <div class="flex items-center justify-between">
+          <span class="font-mono-plaque text-xs uppercase tracking-[0.18em] text-stone-400">Total</span>
+          <span id="cart-total" class="font-serif-editorial text-3xl font-semibold text-amber-200">$0</span>
+        </div>
+        <button id="btn-checkout" class="mt-4 w-full rounded-xl border border-amber-400/65 bg-amber-500/20 py-3 font-mono-plaque text-[11px] uppercase tracking-[0.22em] text-amber-100 transition hover:bg-amber-500/30">
+          Complete Collector Reservation
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- BOTTOM NAVIGATION BAR                                                 -->
+  <!-- ===================================================================== -->
+  <footer id="hud-footer" class="fixed bottom-4 left-1/2 z-20 flex w-[96%] max-w-4xl -translate-x-1/2 flex-col items-center gap-2 opacity-0 transition-opacity duration-500 sm:bottom-5">
+    <div class="flex flex-wrap items-center justify-center gap-1.5 rounded-2xl border border-stone-800/90 bg-zinc-950/88 p-1.5 shadow-2xl backdrop-blur-md sm:flex-nowrap sm:rounded-full sm:gap-2 sm:px-3 sm:py-2">
+      <button id="btn-nav-prev" class="rounded-full border border-stone-700/80 bg-stone-900/80 px-3 py-2 font-mono-plaque text-[10px] uppercase tracking-[0.14em] text-amber-100 transition hover:border-amber-400/60 hover:bg-amber-500/15">
+        ← Prev
+      </button>
+      <button id="btn-nav-next" class="rounded-full border border-stone-700/80 bg-stone-900/80 px-3 py-2 font-mono-plaque text-[10px] uppercase tracking-[0.14em] text-amber-100 transition hover:border-amber-400/60 hover:bg-amber-500/15">
+        Next →
+      </button>
+      <div class="hidden h-4 w-px bg-stone-800 sm:block"></div>
+      <button data-wing="hall" class="wing-btn active rounded-full border border-transparent px-3 py-2 font-mono-plaque text-[10px] uppercase tracking-[0.14em] text-stone-300 transition hover:text-amber-200">
+        01. 24-Image Hall
+      </button>
+      <button data-wing="vault" class="wing-btn rounded-full border border-transparent px-3 py-2 font-mono-plaque text-[10px] uppercase tracking-[0.14em] text-stone-300 transition hover:text-amber-200">
+        02. 3D Vault
+      </button>
+      <button data-wing="rotunda" class="wing-btn rounded-full border border-transparent px-3 py-2 font-mono-plaque text-[10px] uppercase tracking-[0.14em] text-stone-300 transition hover:text-amber-200">
+        03. Rotunda
+      </button>
+      <div class="hidden h-4 w-px bg-stone-800 sm:block"></div>
+      <button id="btn-next-athlete" class="rounded-full border border-amber-500/45 bg-amber-500/12 px-3 py-2 font-mono-plaque text-[10px] uppercase tracking-[0.14em] text-amber-200 transition hover:bg-amber-500/25">
+        Next Legend →
+      </button>
+    </div>
+    <p class="hidden font-mono-plaque text-[9px] uppercase tracking-[0.2em] text-stone-500 sm:block">
+      Scroll / W·S to Walk &nbsp;·&nbsp; Move Mouse to Glance &nbsp;·&nbsp; Click Any Framed Image to Open Incident Card
+    </p>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN 3D MUSEUM ENGINE                                                 -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import * as THREE from 'three';
+
+    // =========================================================================
+    // 1. COMPLETE HANUMADE 150-ATHLETE ROSTER (6 SPORTS x 25 ATHLETES)
+    // =========================================================================
+    const ROSTER_BY_SPORT = {
+      cricket: [
+        'Virat Kohli', 'Sachin Tendulkar', 'MS Dhoni', 'Rohit Sharma', 'Jasprit Bumrah',
+        'Kapil Dev', 'Sunil Gavaskar', 'Rahul Dravid', 'Donald Bradman', 'Shane Warne',
+        'Ricky Ponting', 'Brian Lara', 'Viv Richards', 'Wasim Akram', 'Imran Khan',
+        'Muttiah Muralitharan', 'Kumar Sangakkara', 'AB de Villiers', 'Mithali Raj', 'Jhulan Goswami',
+        'Smriti Mandhana', 'Harmanpreet Kaur', 'Ellyse Perry', 'Meg Lanning', 'Suzie Bates'
+      ],
+      basketball: [
+        'Michael Jordan', 'LeBron James', 'Kobe Bryant', 'Stephen Curry', 'Magic Johnson',
+        'Larry Bird', 'Kareem Abdul-Jabbar', 'Shaquille O’Neal', 'Bill Russell', 'Wilt Chamberlain',
+        'Tim Duncan', 'Kevin Durant', 'Hakeem Olajuwon', 'Dirk Nowitzki', 'Allen Iverson',
+        'Giannis Antetokounmpo', 'Nikola Jokić', 'Diana Taurasi', 'Sue Bird', 'Lisa Leslie',
+        'Candace Parker', 'Maya Moore', 'Lauren Jackson', 'Sheryl Swoopes', 'Breanna Stewart'
+      ],
+      football: [
+        'Lionel Messi', 'Cristiano Ronaldo', 'Pelé', 'Diego Maradona', 'Johan Cruyff',
+        'Zinedine Zidane', 'Ronaldo Nazário', 'Ronaldinho', 'David Beckham', 'Andrés Iniesta',
+        'Luka Modrić', 'Neymar', 'Kylian Mbappé', 'Erling Haaland', 'Mohamed Salah',
+        'Robert Lewandowski', 'Paolo Maldini', 'Kaká', 'Marta', 'Mia Hamm',
+        'Alex Morgan', 'Megan Rapinoe', 'Alexia Putellas', 'Aitana Bonmatí', 'Birgit Prinz'
+      ],
+      f1: [
+        'Ayrton Senna', 'Lewis Hamilton', 'Michael Schumacher', 'Max Verstappen', 'Fernando Alonso',
+        'Sebastian Vettel', 'Alain Prost', 'Juan Manuel Fangio', 'Niki Lauda', 'Jackie Stewart',
+        'Jim Clark', 'Graham Hill', 'Nelson Piquet', 'Nigel Mansell', 'Mika Häkkinen',
+        'Kimi Räikkönen', 'Damon Hill', 'Jenson Button', 'Nico Rosberg', 'Jacques Villeneuve',
+        'Lando Norris', 'Charles Leclerc', 'Oscar Piastri', 'George Russell', 'Carlos Sainz'
+      ],
+      motogp: [
+        'Valentino Rossi', 'Marc Márquez', 'Giacomo Agostini', 'Mick Doohan', 'Casey Stoner',
+        'Jorge Lorenzo', 'Dani Pedrosa', 'Nicky Hayden', 'Wayne Rainey', 'Kenny Roberts',
+        'Kevin Schwantz', 'Eddie Lawson', 'Freddie Spencer', 'Barry Sheene', 'Mike Hailwood',
+        'John Surtees', 'Wayne Gardner', 'Andrea Dovizioso', 'Max Biaggi', 'Marco Simoncelli',
+        'Francesco Bagnaia', 'Fabio Quartararo', 'Jorge Martín', 'Pedro Acosta', 'Joan Mir'
+      ],
+      baseball: [
+        'Babe Ruth', 'Jackie Robinson', 'Hank Aaron', 'Willie Mays', 'Roberto Clemente',
+        'Ted Williams', 'Lou Gehrig', 'Mickey Mantle', 'Sandy Koufax', 'Yogi Berra',
+        'Ken Griffey Jr.', 'Ichiro Suzuki', 'Derek Jeter', 'Mariano Rivera', 'Cal Ripken Jr.',
+        'David Ortiz', 'Pedro Martínez', 'Rickey Henderson', 'Nolan Ryan', 'Randy Johnson',
+        'Ozzie Smith', 'Albert Pujols', 'Shohei Ohtani', 'Mike Trout', 'Mookie Betts'
+      ]
+    };
+
+    const SPORT_ARCHITECTURES = {
+      cricket: {
+        label: 'CRICKET',
+        archName: 'OBSIDIAN BRUTALIST GALLERY',
+        bgHex: 0x0b0b10,
+        fogHex: 0x0b0b10,
+        wallHex: 0x15151c,
+        ribHex: 0x20202a,
+        floorHex: 0x101016,
+        frameHex: 0xd4af37,
+        accentHex: '#d4af37',
+        coveHex: 0xffdfb0,
+        floorStyle: 'basalt',
+        artifacts: [
+          { id: 'cricket-bat', name: 'MATCH-WORN ENGLISH WILLOW BAT', sub: 'GRADE 1 WILLOW · CUSTOM PROFILE', desc: 'Hand-pressed Grade 1 English willow crafted with a thick sweet spot and balanced pick-up for signature drives under pressure.' },
+          { id: 'cricket-helmet', name: 'TITANIUM GRILLE MATCH HELMET', sub: 'AEROSPACE GRADE · ARCHIVAL SPEC', desc: 'Lightweight protective shell with titanium grille worn during marathon red-ball and white-ball innings across all conditions.' }
+        ]
+      },
+      basketball: {
+        label: 'BASKETBALL',
+        archName: 'CHICAGO INDUSTRIAL ARENA LOFT',
+        bgHex: 0x100b0c,
+        fogHex: 0x100b0c,
+        wallHex: 0x231516,
+        ribHex: 0x18181d,
+        floorHex: 0x6b4523,
+        frameHex: 0xdc2626,
+        accentHex: '#ef4444',
+        coveHex: 0xff6b6b,
+        floorStyle: 'hardwood',
+        artifacts: [
+          { id: 'bball-trophy', name: 'CHAMPIONSHIP FINALS TROPHY', sub: '24K GOLD VERMEIL · MVP EDITION', desc: 'The pinnacle hardwood championship trophy earned through clutch postseason scoring and relentless defensive intensity.' },
+          { id: 'bball-ball', name: 'SIGNED GAME-WINNING BASKETBALL', sub: 'FULL-GRAIN LEATHER · OFFICIAL SPEC', desc: 'Official full-grain leather game ball preserved from a defining fourth-quarter takeover on the brightest stage.' }
+        ]
+      },
+      football: {
+        label: 'FOOTBALL',
+        archName: 'SUNLIT MARBLE PANTHEON',
+        bgHex: 0x16181f,
+        fogHex: 0x16181f,
+        wallHex: 0x2a2926,
+        ribHex: 0x3b3832,
+        floorHex: 0x262522,
+        frameHex: 0xeab308,
+        accentHex: '#eab308',
+        coveHex: 0xfff0c2,
+        floorStyle: 'marble',
+        artifacts: [
+          { id: 'football-ballon', name: 'GOLDEN BALL HONOUR', sub: 'WORLD PLAYER OF THE YEAR', desc: 'Sculpted golden sphere commemorating extraordinary playmaking, vision, and decisive goals on football’s grandest nights.' },
+          { id: 'football-cup', name: 'WORLD CHAMPIONSHIP TROPHY', sub: '18K GOLD · INTERNATIONAL GLORY', desc: 'Iconic golden trophy symbolizing ultimate international triumph and unforgettable tournament mastery.' }
+        ]
+      },
+      f1: {
+        label: 'FORMULA 1',
+        archName: 'CARBON WIND-TUNNEL LAB',
+        bgHex: 0x070a10,
+        fogHex: 0x070a10,
+        wallHex: 0x111620,
+        ribHex: 0x1a2232,
+        floorHex: 0x0d1016,
+        frameHex: 0x38bdf8,
+        accentHex: '#38bdf8',
+        coveHex: 0x7dd3fc,
+        floorStyle: 'asphalt',
+        artifacts: [
+          { id: 'f1-helmet', name: 'CARBON AERO RACE HELMET', sub: 'FIA 8860 · WIND-TUNNEL SPEC', desc: 'Ultra-lightweight carbon-composite race helmet engineered for 5G cornering loads and wet-weather pole laps.' },
+          { id: 'f1-wheel', name: 'CARBON F1 STEERING WHEEL', sub: 'TELEMETRY DISPLAY · PADDLE SHIFT', desc: 'Custom-molded carbon steering unit featuring brake-bias dials, differential maps, and DRS activation paddles.' }
+        ]
+      },
+      motogp: {
+        label: 'MOTOGP',
+        archName: 'NEON ASPHALT PADDOCK VAULT',
+        bgHex: 0x07090e,
+        fogHex: 0x07090e,
+        wallHex: 0x12151f,
+        ribHex: 0x1e2433,
+        floorHex: 0x0c0e14,
+        frameHex: 0x22d3ee,
+        accentHex: '#22d3ee',
+        coveHex: 0x22d3ee,
+        floorStyle: 'tarmac',
+        artifacts: [
+          { id: 'moto-helmet', name: 'AERO SPOILER GP HELMET', sub: '60° LEAN ANGLE · CARBON SHELL', desc: 'Race-spec aerodynamic helmet built for 350 km/h slipstreams and elbow-down apex passes.' },
+          { id: 'moto-wheel', name: 'MOTOGP SLICK & CARBON DISC', sub: 'FORGED MAGNESIUM · BREMBO CARBON', desc: 'Forged magnesium racing wheel wrapped in competition slick rubber with glowing carbon-ceramic braking hardware.' }
+        ]
+      },
+      baseball: {
+        label: 'BASEBALL',
+        archName: 'HERITAGE COPPER & TIMBER HALL',
+        bgHex: 0x0c110e,
+        fogHex: 0x0c110e,
+        wallHex: 0x1d1712,
+        ribHex: 0x3b2a1e,
+        floorHex: 0x0f2017,
+        frameHex: 0xd97706,
+        accentHex: '#f59e0b',
+        coveHex: 0xfde68a,
+        floorStyle: 'terrazzo',
+        artifacts: [
+          { id: 'baseball-bat', name: 'PRO ASH GAME BAT', sub: '34 INCH · HAND-TURNED BILLET', desc: 'Game-used northern white ash bat bearing pine-tar patina and ball marks from October postseason home runs.' },
+          { id: 'baseball-ball', name: 'STITCHED GAME BALL ON HOME PLATE', sub: '108 RED STITCHES · BRONZE BASE', desc: 'Official cowhide game ball mounted atop a cast-bronze home plate commemorating a historic walk-off moment.' }
+        ]
+      }
+    };
+
+    // Build flat searchable roster of all 150 athletes
+    const ALL_ATHLETES = [];
+    Object.entries(ROSTER_BY_SPORT).forEach(([sport, names]) => {
+      names.forEach((name, idx) => {
+        const slug = `${sport}-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '')}`;
+        ALL_ATHLETES.push({ id: slug, name, sport, rank: idx + 1 });
+      });
+    });
+
+    // =========================================================================
+    // 2. 24 CURATED INCIDENTS GENERATOR (DETAILED VIRAT KOHLI 24 + DYNAMIC 150)
+    // =========================================================================
+    const KOHLI_24_INCIDENTS = [
+      { title: 'Kuala Lumpur U-19 World Cup Triumph', score: 'CHAMPION', date: '02 MAR 2008', venue: 'Kinrara Oval, Malaysia', subtitle: 'Captain · ICC U-19 World Cup Final vs South Africa', desc: 'A teenage Virat Kohli captained India to the 2008 U-19 World Cup title in Kuala Lumpur, displaying fierce leadership and composure in a rain-affected final.', stats: [['Role', 'Captain'], ['Result', 'Won by 12 Runs (D/L)'], ['Tournament', 'U-19 World Cup'], ['Era', 'Breakthrough']] },
+      { title: 'International ODI Debut in Dambulla', score: 'DEBUT', date: '18 AUG 2008', venue: 'Rangiri Dambulla, SL', subtitle: 'India vs Sri Lanka · First International Cap', desc: 'Opening the batting at just 19 years old against Muttiah Muralitharan and Chaminda Vaas, Kohli took his first steps onto the international cricket stage.', stats: [['Age', '19 Years'], ['Opponent', 'Sri Lanka'], ['Format', 'ODI Cap #175'], ['Venue', 'Dambulla']] },
+      { title: 'Maiden ODI Century at Eden Gardens', score: '107 (114)', date: '24 DEC 2009', venue: 'Eden Gardens, Kolkata', subtitle: 'India vs Sri Lanka · First International Hundred', desc: 'Chasing 316 under lights in Kolkata, Kohli stitched a 224-run stand with Gautam Gambhir to notch his maiden international century—the first of 86.', stats: [['Score', '107 (114)'], ['Stand', '224 Runs'], ['Milestone', '1st Century'], ['Result', 'Won by 7 Wkts']] },
+      { title: '2011 ODI World Cup Final Stabilizer', score: '35 (49)', date: '02 APR 2011', venue: 'Wankhede Stadium, Mumbai', subtitle: 'ICC World Cup Final vs Sri Lanka', desc: 'Walking in at 31/2 after Virender Sehwag and Sachin Tendulkar fell early, Kohli forged a vital 83-run partnership with Gambhir that steadied India’s historic chase.', stats: [['Score', '35 (49)'], ['Partnership', '83 Runs'], ['Result', 'World Champions'], ['Crowd', 'Wankhede']] },
+      { title: 'Adelaide 2012 · Maiden Test Century', score: '116 (213)', date: '26 JAN 2012', venue: 'Adelaide Oval, Australia', subtitle: '4th Test vs Australia · Lone Warrior Knock', desc: 'On a brutal tour where India’s famed batting lineup struggled, Kohli stood tall against Peter Siddle and Ben Hilfenhaus to score his first Test hundred.', stats: [['Score', '116 (213)'], ['Milestone', '1st Test Ton'], ['Opponent', 'Australia'], ['Venue', 'Adelaide Oval']] },
+      { title: 'The Hobart Miracle · 133* in 86 Balls', score: '133* (86)', date: '28 FEB 2012', venue: 'Bellerive Oval, Hobart', subtitle: 'CB Series vs Sri Lanka · Chase of 321 in 36.4 Overs', desc: 'Needing 321 inside 40 overs to stay alive, Kohli dismantled Lasith Malinga for 24 runs in a single over, announcing himself as the greatest chaser in ODI history.', stats: [['Score', '133* (86)'], ['Strike Rate', '154.65'], ['Boundaries', '16x4 · 2x6'], ['Chase Time', '36.4 Overs']] },
+      { title: 'Mirpur 2012 · Career-Best 183 vs Pakistan', score: '183 (148)', date: '18 MAR 2012', venue: 'Shere Bangla, Mirpur', subtitle: 'Asia Cup vs Pakistan · Highest ODI Score', desc: 'Chasing a massive 330 against arch-rivals Pakistan in a knockout clash, Kohli produced a masterclass of pacing and placement to record his career-high 183.', stats: [['Score', '183 (148)'], ['Strike Rate', '123.64'], ['Boundaries', '22x4 · 1x6'], ['Result', 'Won by 6 Wkts']] },
+      { title: '2013 ICC Champions Trophy Final Top-Scorer', score: '43 (34)', date: '23 JUN 2013', venue: 'Edgbaston, Birmingham', subtitle: 'Champions Trophy Final vs England · 20-Over Shootout', desc: 'In a rain-shortened 20-over final on a turning Birmingham deck, Kohli’s counter-attacking 43 proved the decisive batting effort in India’s 5-run title win.', stats: [['Score', '43 (34)'], ['Format', '20-Over Final'], ['Result', 'Champions'], ['Venue', 'Edgbaston']] },
+      { title: 'Jaipur 2013 · Fastest ODI Ton by an Indian', score: '100* (52)', date: '16 OCT 2013', venue: 'SMS Stadium, Jaipur', subtitle: '2nd ODI vs Australia · Chase of 360 in 43.3 Overs', desc: 'Chasing a mammoth 360, Kohli blazed an unbeaten 52-ball century—still the fastest ODI hundred by an Indian—as India hunted down the target with 9 wickets in hand.', stats: [['Score', '100* (52)'], ['Strike Rate', '192.30'], ['Record', 'Fastest IND Ton'], ['Target', '360 Chased']] },
+      { title: 'Johannesburg 2013 · Twin Classic vs Steyn & Morkel', score: '119 & 96', date: '18 DEC 2013', venue: 'The Wanderers, Johannesburg', subtitle: '1st Test vs South Africa · Pace Battery Mastery', desc: 'Facing Dale Steyn, Morne Morkel, and Vernon Philander at their lethal peak on a spicy Wanderers track, Kohli crafted 119 and 96 to announce his Test greatness.', stats: [['Scores', '119 & 96'], ['Opponent', 'South Africa'], ['Venue', 'Wanderers'], ['Award', 'Player of Match']] },
+      { title: 'Adelaide 2014 · Twin Centuries on Captaincy Debut', score: '115 & 141', date: '09 DEC 2014', venue: 'Adelaide Oval, Australia', subtitle: '1st Test vs Australia · Fearless Fourth-Innings Chase', desc: 'Stepping in as Test captain for the first time, Kohli answered Mitchell Johnson’s bouncers with 115 and a breathtaking 141 in an audacious pursuit of 364.', stats: [['Scores', '115 & 141'], ['Role', 'Captain Debut'], ['Match Runs', '256 Runs'], ['Legacy', 'New Test Era']] },
+      { title: '2015 World Cup Century vs Pakistan', score: '107 (126)', date: '15 FEB 2015', venue: 'Adelaide Oval, Australia', subtitle: 'ICC World Cup Group Stage · First Indian WC Ton vs PAK', desc: 'Under immense World Cup pressure in front of a sold-out Adelaide crowd, Kohli became the first Indian batter to score a World Cup century against Pakistan.', stats: [['Score', '107 (126)'], ['Milestone', '1st IND WC Ton vs PAK'], ['Result', 'Won by 76 Runs'], ['Award', 'Player of Match']] },
+      { title: 'Mohali 2016 · 82* Quarterfinal Masterclass', score: '82* (51)', date: '27 MAR 2016', venue: 'PCA Stadium, Mohali', subtitle: 'T20 World Cup Virtual Quarterfinal vs Australia', desc: 'With India needing 39 off 18 balls in a do-or-die clash, Kohli shifted gears with surgical precision and athletic sprinting between the wickets to stun Australia.', stats: [['Score', '82* (51)'], ['Strike Rate', '160.78'], ['Boundaries', '9x4 · 2x6'], ['Tournament', '2016 T20 WC']] },
+      { title: 'IPL 2016 · Record 973-Run Season', score: '973 RUNS', date: 'MAY 2016', venue: 'M. Chinnaswamy, Bengaluru', subtitle: 'Royal Challengers Bengaluru · 4 Centuries in One Season', desc: 'In the greatest single batting season in T20 franchise history, Kohli hammered 973 runs including 4 centuries—one with stitches in his split webbing.', stats: [['Season Runs', '973 (Record)'], ['Centuries', '4 Tons'], ['Average', '81.08'], ['Award', 'Orange Cap & MVP']] },
+      { title: 'Wankhede 2016 · 235 vs England', score: '235 (340)', date: '11 DEC 2016', venue: 'Wankhede Stadium, Mumbai', subtitle: '4th Test vs England · Third Double Ton in a Year', desc: 'Dominating England’s attack in Mumbai heat, Kohli piled on 235 to become the first Indian captain to score three Test double centuries in a single calendar year.', stats: [['Score', '235 (340)'], ['Boundaries', '25x4 · 1x6'], ['Series', '4-0 Win'], ['Milestone', '3rd 200 in 2016']] },
+      { title: 'Centurion 2018 · 153 on a Minefield', score: '153 (217)', date: '15 JAN 2018', venue: 'SuperSport Park, Centurion', subtitle: '2nd Test vs South Africa · Half of India’s Total', desc: 'When no other Indian batter passed 46 on a treacherous pitch, Kohli scored 153 of India’s 307 runs against Rabada, Philander, and Morkel.', stats: [['Score', '153 (217)'], ['Team Share', '49.8% of Runs'], ['Opponent', 'South Africa'], ['Venue', 'Centurion']] },
+      { title: 'Edgbaston 2018 · Conquering English Swing', score: '149 & 51', date: '02 AUG 2018', venue: 'Edgbaston, Birmingham', subtitle: '1st Test vs England · Redeeming 2014 Ghosts', desc: 'Four years after a difficult 2014 tour of England, Kohli answered James Anderson with a gritty, magnificent 149—finishing the series with 593 runs.', stats: [['Scores', '149 & 51'], ['Series Runs', '593 Runs'], ['Opponent', 'England'], ['Venue', 'Edgbaston']] },
+      { title: 'Perth 2018 · 123 on the Fastest Pitch', score: '123 (257)', date: '16 DEC 2018', venue: 'Optus Stadium, Perth', subtitle: '2nd Test vs Australia · Historic 2018-19 Series Win', desc: 'On a bouncy, cracking Perth surface, Kohli crafted a sublime 123 and led India to their first-ever Test series triumph on Australian soil.', stats: [['Score', '123 (257)'], ['Series Result', '2-1 Historic Win'], ['Captaincy', '1st Asian Capt'], ['Venue', 'Optus Stadium']] },
+      { title: 'Pune 2019 · Career-Best 254* vs South Africa', score: '254* (336)', date: '11 OCT 2019', venue: 'MCA Stadium, Pune', subtitle: '2nd Test vs South Africa · 7th Test Double Century', desc: 'Batting for over seven hours with ruthless authority, Kohli recorded his highest Test score of 254* and surpassed Sachin Tendulkar’s Indian record of six double tons.', stats: [['Score', '254* (336)'], ['Boundaries', '33x4 · 2x6'], ['Milestone', '7th Test 200'], ['Result', 'Won by Innings']] },
+      { title: 'Dubai 2022 · Maiden T20I Century (71st Ton)', score: '122* (61)', date: '08 SEP 2022', venue: 'Dubai International Stadium', subtitle: 'Asia Cup vs Afghanistan · The Drought Ends', desc: 'Ending a 1,020-day wait for his 71st international century, Kohli unleashed an unbeaten 122* off 61 balls—his maiden T20I hundred—smiling in pure relief.', stats: [['Score', '122* (61)'], ['Strike Rate', '200.00'], ['Milestone', '71st Intl Ton'], ['Format', 'Maiden T20I 100']] },
+      { title: 'MCG 2022 · The 82* Miracle vs Pakistan', score: '82* (53)', date: '23 OCT 2022', venue: 'MCG, Melbourne', subtitle: 'T20 World Cup · Two Sixes off Haris Rauf', desc: 'From 31/4 in front of 90,293 roaring fans, Kohli struck two jaw-dropping sixes off Haris Rauf in the 19th over to pull off arguably the greatest T20 chase ever.', stats: [['Score', '82* (53)'], ['Crowd', '90,293 at MCG'], ['Turning Point', '19th Over 6,6'], ['Result', 'Last-Ball Win']] },
+      { title: 'Wankhede 2023 · Historic 50th ODI Century', score: '117 (113)', date: '15 NOV 2023', venue: 'Wankhede Stadium, Mumbai', subtitle: 'World Cup Semifinal vs New Zealand · 765-Run Campaign', desc: 'With Sachin Tendulkar applauding from the stands, Kohli bowed after passing his idol’s record with a 50th ODI century, finishing the 2023 World Cup with a record 765 runs.', stats: [['Score', '117 (113)'], ['Record', '50th ODI Ton'], ['WC Total', '765 Runs (Record)'], ['Award', 'Player of Tourney']] },
+      { title: 'Barbados 2024 · T20 World Cup Final POTM', score: '76 (59)', date: '29 JUN 2024', venue: 'Kensington Oval, Barbados', subtitle: 'ICC T20 World Cup Final vs South Africa', desc: 'With India reeling at 34/3 in the final, Kohli anchored the innings with a clutch 76 off 59 balls, earning Player of the Match as India lifted the T20 World Cup.', stats: [['Score', '76 (59)'], ['Award', 'Final POTM'], ['Result', 'World Champions'], ['Venue', 'Barbados']] },
+      { title: '86th International Century & Championship Legacy', score: '86 TONS', date: '2025–2026', venue: 'Global Venues', subtitle: 'Champions Trophy 2025 · IPL Dynasty · 86 Intl Tons', desc: 'Capping an unmatched career with the 2025 ICC Champions Trophy, back-to-back IPL titles, and reaching 86 international centuries, Kohli cemented his immortality.', stats: [['Intl Centuries', '86 (55/30/1)'], ['ICC Awards', '10 (Record)'], ['Jersey', 'No. 18'], ['Status', 'Immortal']] }
+    ];
+
+    const SPORT_INCIDENT_TEMPLATES = {
+      cricket: [
+        ['International Debut Cap', 'DEBUT', 'First appearance on the global stage, immediately showcasing rare temperament and technique under international scrutiny.'],
+        ['Maiden International Century', '100+', 'Reached three figures for the first time with crisp strokeplay and calm pacing across a pressure-packed innings.'],
+        ['Fourth-Innings Chase Masterclass', 'CHASE', 'Anchored a daunting fourth-innings run chase under fading light, absorbing early movement before accelerating cleanly.'],
+        ['Overseas Test Series Breakthrough', 'AWAY TON', 'Conquered unfamiliar bounce and seam away from home to silence doubters and earn universal respect.'],
+        ['World Cup Knockout Performance', 'KNOCKOUT', 'Stepped up on cricket’s grandest knockout stage with a match-defining display of nerve and execution.'],
+        ['Double Century Marathon', '200+', 'Batted for over six hours with relentless concentration, grinding the opposition attack into submission.'],
+        ['Final-Over T20 Thriller', 'CLUTCH', 'Held nerve in the death overs to turn a near-impossible required rate into an unforgettable victory.'],
+        ['Captaincy Tactical Triumph', 'LEADER', 'Orchestrated aggressive field placements and bowling changes to seal an iconic overseas victory.'],
+        ['Lords / Iconic Ground Honour', 'HONOURS', 'Inscribed their name onto the historic honours board with a timeless performance in front of a packed pavilion.'],
+        ['Bowling / All-Round Spell of the Decade', '5-FOR', 'Delivered a devastating spell of reverse swing, pace, or drift that dismantled the top order in minutes.'],
+        ['Record-Breaking Calendar Year', 'PEAK ERA', 'Dominated across all formats in a historic season that rewrote batting and bowling record books.'],
+        ['Rivalry Classic Under Floodlights', 'RIVALRY', 'Produced a career-defining performance against fiercest rivals in front of a deafening stadium crowd.'],
+        ['Comeback After Injury / Adversity', 'RESILIENCE', 'Returned to peak form with technical refinement and mental steel after a grueling recovery period.'],
+        ['Fastest Milestone Achievement', 'RECORD', 'Shattered long-standing speed records to reach an elite career landmark faster than anyone before.'],
+        ['Spin / Pace Demolition Masterclass', 'MASTERY', 'Neutralized world-class bowling with effortless footwork, late cuts, and commanding drives.'],
+        ['Domestic / Franchise Championship Final', 'TITLE', 'Delivered a Player of the Final performance to lift the championship trophy under dazzling fireworks.'],
+        ['Player of the Tournament Campaign', 'MVP', 'Carried the team from group stage to final with relentless consistency and match-winning peaks.'],
+        ['Unbeaten Partnership for the Ages', 'STAND', 'Combined for a historic match-saving partnership from deep trouble to rescue the contest.'],
+        ['ICC Award & Decade Recognition', 'HONOUR', 'Recognized by the global cricket fraternity as one of the defining icons of their generation.'],
+        ['Test Mace & No. 1 Ranking Era', 'NO. 1', 'Spearheaded a golden era that kept their nation atop the world rankings across home and away cycles.'],
+        ['Signature Shot / Delivery Immortalized', 'ICONIC', 'A single breathtaking moment replayed millions of times that became synonymous with their artistry.'],
+        ['Champions Trophy / Global Cup Glory', 'GLORY', 'Stood on the podium draped in national colours after guiding their side to global silverware.'],
+        ['Farewell / Tribute Ovation', 'OVATION', 'Received a thunderous standing ovation from teammates, opponents, and fans across the stadium.'],
+        ['Hall of Fame & Permanent Legacy', 'IMMORTAL', 'Cemented a permanent place among the 25 greatest cricketers ever assembled in the HanuMade Archive.']
+      ],
+      basketball: [
+        ['Rookie Arrival & Statement Night', 'DEBUT', 'Announced their arrival on the professional hardwood with fearless scoring and electric athleticism.'],
+        ['First 40-Point Explosion', '40+ PTS', 'Torched double-teams from every spot on the floor to drop a memorable 40-point masterpiece.'],
+        ['Playoff Buzzer-Beater Classic', 'BUZZER', 'Rose over outstretched defenders with 0.4 seconds left to bury a series-clinching jumper.'],
+        ['NBA / WNBA Finals Game 6 Takeover', 'FINALS', 'Controlled every possession in a hostile road arena to seal the championship trophy.'],
+        ['Triple-Double Orchestration', 'TRIPLE-DBL', 'Dictated tempo with scoring, rebounds, and no-look assists in a complete two-way clinic.'],
+        ['All-Star Weekend Showstopper', 'ALL-STAR', 'Stole the spotlight among the league’s elite with dazzling handles and deep-range daggers.'],
+        ['Olympic Gold Medal Triumph', 'GOLD', 'Represented their nation on the Olympic stage, dominating the gold-medal final from tip-off.'],
+        ['Defensive Lock-Down Masterclass', 'CLAMPS', 'Erased the opposing superstar in the fourth quarter with chasedown blocks and clutch steals.'],
+        ['50-Point Historic Arena Night', '50+ PTS', 'Put up an unforgettable 50-point eruption under the brightest arena lights in basketball.'],
+        ['Regular Season MVP Coronation', 'MVP', 'Claimed the league’s highest individual honour after a wire-to-wire season of brilliance.'],
+        ['Comeback From 20 Points Down', 'RALLY', 'Sparked a furious second-half surge with back-to-back triples and relentless rim pressure.'],
+        ['Rivalry Conference Finals Duel', 'RIVALRY', 'Went basket-for-basket against a generational rival in a seven-game war for the ages.'],
+        ['Overtime Endurance Classic', 'OT WIN', 'Played 48+ minutes in a double-overtime marathon, willing their squad across the finish line.'],
+        ['Three-Point / Mid-Range Clinic', 'PURE', 'Hit seven consecutive jumpers without touching the rim, leaving the home crowd stunned.'],
+        ['Finals MVP Trophy Presentation', 'FMVP', 'Hoisted both the championship trophy and Finals MVP honours after an unstoppable series.'],
+        ['Career Scoring Milestone Surpassed', 'MILESTONE', 'Climbed past legends on the all-time scoring ladder with a trademark bucket.'],
+        ['Dynasty Back-to-Back Championship', 'DYNASTY', 'Defended the crown against every challenger to cement a historic basketball dynasty.'],
+        ['No-Look Pass / Signature Move', 'SIGNATURE', 'Unveiled an iconic move that inspired an entire generation of players on playgrounds worldwide.'],
+        ['Flu / Injury Grit Performance', 'GRIT', 'Battled through physical exhaustion to deliver a heroic postseason victory that became folklore.'],
+        ['Game 7 Road Victory', 'GAME 7', 'Walked into an ear-splitting Game 7 arena and silenced the building with cold-blooded execution.'],
+        ['Hall of Fame Jersey Retirement', 'RETIRED', 'Watched their iconic jersey number rise permanently into the arena rafters.'],
+        ['Clutch Free-Throw & Final Stop', 'ICE', 'Drained pressure-packed free throws before forcing the decisive final-second turnover.'],
+        ['Record-Breaking Efficiency Season', '50-40-90', 'Combined volume scoring with historic shooting efficiency across an unforgettable campaign.'],
+        ['HanuMade Hardwood Immortality', 'LEGEND', 'Enshrined among the 25 greatest basketball icons of all time in the HanuMade 3D Museum.']
+      ],
+      football: [
+        ['Senior Club Debut Wonder', 'DEBUT', 'Stepped onto the pitch as a teenager and immediately mesmerized supporters with close control.'],
+        ['Maiden Hat-Trick Night', 'HAT-TRICK', 'Claimed the match ball with three clinical finishes in a breathless attacking display.'],
+        ['European Champions Night', 'UCL', 'Ruled a magical European night under floodlights with a decisive goal and assist.'],
+        ['World Cup Group Stage Brilliance', 'WORLD CUP', 'Lit up football’s biggest global tournament with a solo run watched by billions.'],
+        ['Derby Day Free-Kick Screamer', 'DERBY', 'Curled an unstoppable 30-yard free kick into the top corner to win a fierce local derby.'],
+        ['90th-Minute Winner in the Final', '90+3’', 'Kept ice-cold composure in stoppage time to tuck away a title-deciding winner.'],
+        ['Golden Ball / Player of the Year', 'BALLON', 'Crowned the finest footballer on the planet after a season of sublime artistry.'],
+        ['Continental Cup Triumph', 'CHAMPION', 'Lifted continental silverware after carrying their national team through penalty drama.'],
+        ['Solo Dribble Goal of the Century', 'SOLO GOAL', 'Glided past five defenders from midfield to score a goal replayed for decades.'],
+        ['Quarterfinal Comeback Miracle', 'REMONTADA', 'Inspired a historic second-leg turnaround with relentless pressing and visionary passing.'],
+        ['Golden Boot Scoring Campaign', 'TOP SCORER', 'Finished atop the scoring charts with ruthless finishing across league and cup competitions.'],
+        ['Captain’s Masterclass Away From Home', 'CAPTAIN', 'Controlled the rhythm of a hostile away stadium from the opening whistle to full time.'],
+        ['Penalty Shootout Nerves of Steel', 'PENALTY', 'Stepped up to the spot under crushing silence and buried the decisive kick.'],
+        ['Historic Treble-Winning Season', 'TREBLE', 'Swept league, domestic cup, and continental crown in a single breathtaking campaign.'],
+        ['Iconic Volley / Bicycle Kick', 'WONDERGOAL', 'Connected cleanly in mid-air for an acrobatic strike that brought rival fans to their feet.'],
+        ['Midfield / Defensive Perfection', 'MASTERCLASS', 'Completed over 95% of passes and shut down every counterattack with effortless anticipation.'],
+        ['World Cup Knockout Masterpiece', 'KNOCKOUT', 'Dominated a tense knockout tie with a visionary through-ball and clinical finish.'],
+        ['100th International Cap Honour', '100 CAPS', 'Celebrated a century of national appearances with a commanding performance in national colours.'],
+        ['Olympic / World Final Glory', 'FINAL', 'Stood beneath golden confetti after conquering the sport’s ultimate championship match.'],
+        ['Record-Breaking Assist & Goal Tally', 'RECORD', 'Shattered single-season combined goal involvement records with breathtaking consistency.'],
+        ['Rivalry Clasico Domination', 'CLASICO', 'Owned the biggest fixture in club football with a towering man-of-the-match showcase.'],
+        ['Stadium Standing Ovation', 'OVATION', 'Earned a rare standing ovation from opposing supporters after a performance of pure genius.'],
+        ['Trophy Parade Through the City', 'PARADE', 'Celebrated historic silverware with hundreds of thousands lining the city streets.'],
+        ['Eternal Pantheon Legend', 'IMMORTAL', 'Forever honoured among the 25 greatest footballers in the HanuMade Sunlit Pantheon.']
+      ],
+      f1: [
+        ['Formula 1 Grand Prix Debut', 'DEBUT', 'Took the lights for the first time in F1, immediately matching seasoned veterans in raw pace.'],
+        ['Maiden Pole Position Lap', 'POLE', 'Stitched together three purple sectors on the absolute limit to claim a first F1 pole.'],
+        ['First Grand Prix Victory', 'P1 WIN', 'Crossed the chequered flag first to hear their national anthem echo across the podium.'],
+        ['Monaco Street Circuit Masterclass', 'MONACO', 'Brushed the Armco barriers millimeter-perfect for 78 laps to conquer Monte Carlo.'],
+        ['Wet-Weather Rainmaster Drive', 'WET WIN', 'Found grip where no one else dared in torrential spray to lap half the field.'],
+        ['Last-to-First Recovery Charge', 'P20 -> P1', 'Carved through the entire grid with fearless late-braking overtakes to steal victory.'],
+        ['Spa-Francorchamps Eau Rouge Bravery', 'SPA', 'Committed flat-out through Eau Rouge and Raidillon to pull off a breathtaking pass.'],
+        ['Monza Temple of Speed Triumph', 'MONZA', 'Defended fiercely at 350 km/h in front of roaring grandstands at the Italian Grand Prix.'],
+        ['Silverstone Home / High-Speed Glory', 'SILVERSTONE', 'Danced through Maggotts and Becketts at 5G to claim a famous British GP triumph.'],
+        ['Suzuka Championship Decider', 'SUZUKA', 'Delivered a razor-sharp drive around Japan’s figure-eight circuit with the title on the line.'],
+        ['Interlagos Brazilian Drama', 'INTERLAGOS', 'Conquered changing weather and fierce title pressure in São Paulo’s iconic amphitheater.'],
+        ['Record Qualifying Gap', 'QUALY', 'Stunned the paddock by putting over a second between themselves and the rest of the field.'],
+        ['Tyre-Whisperer Strategy Masterclass', 'TYRE MGMT', 'Stretched a single set of slicks 15 laps past predictions to execute an audacious one-stop.'],
+        ['Wheel-to-Wheel Title Battle', 'DUEL', 'Fought side-by-side through five consecutive corners without giving an inch.'],
+        ['First World Drivers’ Championship', 'WDC #1', 'Clinched the ultimate prize in motorsport after a relentless season of speed and precision.'],
+        ['Grand Chelem Perfection', 'GRAND SLAM', 'Scored pole position, fastest lap, victory, and led every single lap from lights to flag.'],
+        ['Night Race Under Singapore / Yas Marina Lights', 'NIGHT GP', 'Navigated blazing floodlights and 60°C cockpit heat for a grueling tactical triumph.'],
+        ['Engineering Breakthrough & Aero Era', 'AERO', 'Worked hand-in-hand with race engineers to unlock championship-winning downforce balance.'],
+        ['Comeback Drive After Pit-Lane Setback', 'CHARGE', 'Turned a devastating early pit-lane setback into one of the greatest recovery podiums ever.'],
+        ['Historic Consecutive Wins Streak', 'STREAK', 'Strung together an unstoppable run of victories that redefined Formula 1 dominance.'],
+        ['Final-Lap Overtake for Victory', 'LAST LAP', 'Timed the slipstream and DRS deployment to perfection on the final lap of the Grand Prix.'],
+        ['Constructors & Team Dynasty', 'DYNASTY', 'Led their team to multiple consecutive titles with metronomic qualifying and race craft.'],
+        ['Iconic Helmet Livery Tribute', 'LIVERY', 'Wore a legendary helmet design now recognized instantly by motorsport fans worldwide.'],
+        ['Carbon Wind-Tunnel Immortality', 'LEGEND', 'Enshrined among the 25 greatest Formula 1 drivers in the HanuMade Wind-Tunnel Lab.']
+      ],
+      motogp: [
+        ['Premier Class Debut Ride', 'DEBUT', 'Tamed a 280-horsepower prototype machine on debut with fearless late braking.'],
+        ['Maiden MotoGP Pole & Victory', 'P1 WIN', 'Pulled the holeshot and controlled the gap to claim a breakthrough premier-class win.'],
+        ['Mugello 355 km/h Slipstream Pass', 'MUGELLO', 'Drafted past two rivals over the crest at Mugello in front of a sea of colourful smoke.'],
+        ['Assen Cathedral of Speed Classic', 'ASSEN', 'Won a last-chicane thriller at the legendary Dutch TT circuit by hundredths of a second.'],
+        ['Phillip Island Sliding Masterclass', 'PHILLIP ISL', 'Drifted the rear slick through sweeping oceanfront corners in a display of pure bike control.'],
+        ['Laguna Seca / Corkscrew Audacity', 'CORKSCREW', 'Pulled off an unforgettable plunge down the steep chicane that entered MotoGP folklore.'],
+        ['Catalunya Final-Corner Overtake', 'LAST TURN', 'Found an impossible inside line at the final corner to steal victory at the stripe.'],
+        ['64-Degree Elbow-Down Save', 'SAVE', 'Caught a front-end washout on their elbow and knee at 160 km/h and stayed on the gas.'],
+        ['Wet-to-Dry Flag-to-Flag Genius', 'FLAG-FLAG', 'Timed the bike swap to perfection in treacherous mixed conditions to crush the field.'],
+        ['Jerez Spanish GP Showdown', 'JEREZ', 'Battled fairing-to-fairing through the final hairpin in front of 140,000 passionate fans.'],
+        ['First Premier-Class World Title', 'CHAMPION', 'Lifted the MotoGP World Championship tower after a season of breathtaking courage.'],
+        ['Back-to-Back Championship Dominance', 'DYNASTY', 'Defended the number-one plate with ruthless qualifying speed and Sunday racecraft.'],
+        ['Injured-Weekend Heroic Podium', 'GRIT', 'Rode through immense pain days after surgery to score crucial championship points.'],
+        ['Sprint & Grand Prix Double Sweep', 'DOUBLE', 'Controlled both Saturday’s Sprint and Sunday’s full-distance Grand Prix flawlessly.'],
+        ['Misano / Home Grand Prix Glory', 'HOME WIN', 'Delivered an emotional home-turf victory with a celebratory wheelie down the main straight.'],
+        ['Sepang / Motegi Title Clincher', 'CLINCH', 'Sealed the championship mathematically under sweltering Asian heat with a commanding ride.'],
+        ['Multi-Manufacturer Victory Feat', 'ADAPT', 'Proved supreme adaptability by winning Grands Prix on completely different prototype bikes.'],
+        ['Rivalry Battle of the Century', 'RIVALRY', 'Traded passes on nearly every lap in a breathless duel hailed as MotoGP’s finest race.'],
+        ['Lap Record Shattered in Q2', 'LAP REC', 'Dropped the all-time circuit lap record with a ragged, sparks-flying qualifying flyer.'],
+        ['Valencia Season Finale Drama', 'VALENCIA', 'Kept razor focus in the winner-take-all season finale to secure eternal championship glory.'],
+        ['Tyre-Conservation Late Surge', 'SURGE', 'Shadowed the leader for 20 laps before unleashing preserved rear grip in the final five.'],
+        ['Signature Celebration & Paddock Icon', 'ICON', 'Turned victory laps into theatrical celebrations beloved across the global MotoGP paddock.'],
+        ['100th Career Podium Milestone', '100 PODS', 'Joined the ultra-exclusive century podium club through years of relentless bravery.'],
+        ['Neon Paddock Vault Legend', 'IMMORTAL', 'Honoured among the 25 greatest MotoGP riders ever in the HanuMade Paddock Vault.']
+      ],
+      baseball: [
+        ['Major League Debut Hit / Pitch', 'DEBUT', 'Stepped into the batter’s box or onto the mound for the first time and immediately belonged.'],
+        ['First Career Home Run Blast', 'FIRST HR', 'Squared up a fastball into the upper deck for the first of many unforgettable blasts.'],
+        ['World Series Walk-Off Classic', 'WALK-OFF', 'Sent a packed October stadium into pandemonium with a dramatic ninth-inning walk-off.'],
+        ['No-Hitter / Complete-Game Gem', 'NO-HITTER', 'Painted the corners all night long to hold opponents hitless across nine electric innings.'],
+        ['All-Star Game MVP Showcase', 'ALL-STAR', 'Shone brightest at the Midsummer Classic with a towering blast and dazzling glove work.'],
+        ['Triple Crown / MVP Season', 'MVP', 'Led the league in dominance across the board to claim Most Valuable Player honours.'],
+        ['Multi-Home Run Postseason Night', '3-HR GAME', 'Blasted multiple home runs under bright October lights to swing a pivotal playoff series.'],
+        ['Gold Glove Defensive Robbery', 'ROBBERY', 'Leapt high above the outfield wall or dove into the hole to steal a sure extra-base hit.'],
+        ['World Series Championship Clincher', 'WS RING', 'Joined the dogpile on the infield grass after securing baseball’s ultimate championship.'],
+        ['500th Home Run / 3,000th Hit / 3,000th K', 'MILESTONE', 'Entered baseball’s most sacred statistical fraternity to a thunderous five-minute ovation.'],
+        ['Rivalry Ninth-Inning Comeback', 'RIVALRY', 'Silenced a hostile rival ballpark with a clutch two-out rally in the top of the ninth.'],
+        ['Perfect Game / 20-Strikeout Clinic', 'DOMINANCE', 'Baffled hitters with blistering velocity and wipeout breaking stuff in a historic masterpiece.'],
+        ['Grand Slam Turning Point', 'SLAM', 'Cleared the bases with one mighty swing to flip the momentum of the pennant race.'],
+        ['Hitting Streak / Unbreakable Record', 'STREAK', 'Captivated the nation day after day with a mesmerizing streak of consistent excellence.'],
+        ['Opening Day Statement', 'OPENING', 'Launched the season in style with a towering Opening Day performance in front of home fans.'],
+        ['Two-Way / Five-Tool Brilliance', '5-TOOL', 'Showcased power, speed, arm strength, fielding, and plate discipline all in one unforgettable game.'],
+        ['Game 7 Pennant-Winning Moment', 'GAME 7', 'Delivered the signature swing or strikeout of a tense Game 7 to punch a World Series ticket.'],
+        ['Stolen Base / Baserunning Mastery', 'SPEED', 'Manufactured the winning run with electric instincts and a head-first slide under the tag.'],
+        ['Cy Young / Silver Slugger Sweep', 'AWARD', 'Collected baseball’s premier annual hardware after an unmatched regular-season campaign.'],
+        ['Historic Ballpark Monument Night', 'BALLPARK', 'Left an indelible mark on one of baseball’s sacred cathedrals with a timeless performance.'],
+        ['World Baseball Classic Heroics', 'GLOBAL', 'Carried their nation’s flag to global baseball glory in a spine-tingling international final.'],
+        ['Jersey Number Retired Forever', 'RETIRED', 'Saw their number unveiled permanently on the stadium facade alongside franchise immortals.'],
+        ['Cooperstown Hall of Fame Plaque', 'HOF', 'Inducted into baseball immortality with a bronze plaque celebrating a legendary career.'],
+        ['HanuMade Ballpark Hall Legend', 'IMMORTAL', 'Enshrined among the 25 greatest baseball icons of all time in the HanuMade Archive.']
+      ]
+    };
+
+    function get24IncidentsForAthlete(athlete) {
+      if (athlete.name === 'Virat Kohli') {
+        return KOHLI_24_INCIDENTS.map((item, i) => ({
+          ...item,
+          bayIndex: i,
+          bayLabel: `INCIDENT ${String(i + 1).padStart(2, '0')} / 24`,
+          side: i % 2 === 0 ? 'left' : 'right',
+          z: -5.5 - Math.floor(i / 2) * 6.0
+        }));
+      }
+
+      const templates = SPORT_INCIDENT_TEMPLATES[athlete.sport] || SPORT_INCIDENT_TEMPLATES.cricket;
+      return templates.map(([title, score, desc], i) => ({
+        bayIndex: i,
+        bayLabel: `INCIDENT ${String(i + 1).padStart(2, '0')} / 24`,
+        title: `${title}`,
+        score,
+        date: `ARCHIVE #${String(i + 1).padStart(2, '0')}`,
+        venue: `${SPORT_ARCHITECTURES[athlete.sport].label} ARCHIVE`,
+        subtitle: `${athlete.name} · Defining Career Moment`,
+        desc: `${athlete.name}: ${desc}`,
+        side: i % 2 === 0 ? 'left' : 'right',
+        z: -5.5 - Math.floor(i / 2) * 6.0,
+        stats: [
+          ['Legend', athlete.name],
+          ['Discipline', SPORT_ARCHITECTURES[athlete.sport].label],
+          ['Exhibit', `#${String(i + 1).padStart(2, '0')} of 24`],
+          ['Status', 'Verified Archive']
+        ]
+      }));
+    }
+
+    // =========================================================================
+    // 3. LIVE WIKIMEDIA COMMONS & WIKIPEDIA PHOTO FETCHER (UP TO 24 REAL PHOTOS)
+    // =========================================================================
+    const photoCache = new Map();
+
+    async function fetchAthletePhotos24(athleteName, sportLabel) {
+      const cacheKey = athleteName.toLowerCase();
+      if (photoCache.has(cacheKey)) return photoCache.get(cacheKey);
+
+      const urls = [];
+      const seen = new Set();
+      const pushUrl = (u) => {
+        if (!u || seen.has(u)) return;
+        if (/\.(svg|ogv|ogg|webm|pdf|tif|tiff)$/i.test(u)) return;
+        seen.add(u);
+        urls.push(u);
+      };
+
+      // 1. Primary Wikipedia Page Portrait
+      try {
+        const wikiRes = await fetch(
+          `https://en.wikipedia.org/w/api.php?action=query&origin=*&format=json&prop=pageimages&piprop=thumbnail&pithumbsize=900&titles=${encodeURIComponent(athleteName)}`
+        );
+        const wikiData = await wikiRes.json();
+        const pages = wikiData?.query?.pages || {};
+        Object.values(pages).forEach((p) => {
+          if (p?.thumbnail?.source) pushUrl(p.thumbnail.source);
+        });
+      } catch {}
+
+      // 2. Wikimedia Commons Multi-Image Search (up to 32 candidates -> 24 clean photos)
+      try {
+        const queryStr = `${athleteName} ${sportLabel}`;
+        const cmRes = await fetch(
+          `https://commons.wikimedia.org/w/api.php?action=query&origin=*&format=json&generator=search&gsrnamespace=6&gsrlimit=32&gsrsearch=${encodeURIComponent(queryStr)}&prop=imageinfo&iiprop=url&iiurlwidth=840`
+        );
+        const cmData = await cmRes.json();
+        const pages = Object.values(cmData?.query?.pages || {});
+        pages.forEach((p) => {
+          const info = p?.imageinfo?.[0];
+          const src = info?.thumburl || info?.url;
+          if (src) pushUrl(src);
+        });
+      } catch {}
+
+      // 3. Fallback broader name-only Commons search if fewer than 12 images found
+      if (urls.length < 12) {
+        try {
+          const cmRes2 = await fetch(
+            `https://commons.wikimedia.org/w/api.php?action=query&origin=*&format=json&generator=search&gsrnamespace=6&gsrlimit=28&gsrsearch=${encodeURIComponent(athleteName)}&prop=imageinfo&iiprop=url&iiurlwidth=840`
+          );
+          const cmData2 = await cmRes2.json();
+          const pages2 = Object.values(cmData2?.query?.pages || {});
+          pages2.forEach((p) => {
+            const info = p?.imageinfo?.[0];
+            const src = info?.thumburl || info?.url;
+            if (src) pushUrl(src);
+          });
+        } catch {}
+      }
+
+      photoCache.set(cacheKey, urls);
+      return urls;
+    }
+
+    // =========================================================================
+    // 4. PROCEDURAL TEXTURES, FRAMED POSTER CANVAS & 3D ARTIFACTS
+    // =========================================================================
+    function createFloorTexture(style) {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+
+      if (style === 'hardwood') {
+        ctx.fillStyle = '#7c4d25';
+        ctx.fillRect(0, 0, 512, 512);
+        for (let y = 0; y < 512; y += 32) {
+          ctx.fillStyle = y % 64 === 0 ? 'rgba(255,215,160,0.09)' : 'rgba(30,15,5,0.12)';
+          ctx.fillRect(0, y, 512, 30);
+          ctx.strokeStyle = 'rgba(20,10,4,0.35)';
+          ctx.strokeRect(0, y, 512, 32);
+        }
+      } else if (style === 'marble') {
+        ctx.fillStyle = '#2d2b28';
+        ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = 'rgba(234,179,8,0.15)';
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 16; i++) {
+          ctx.beginPath();
+          ctx.moveTo(Math.random() * 512, 0);
+          ctx.bezierCurveTo(Math.random() * 512, 180, Math.random() * 512, 340, Math.random() * 512, 512);
+          ctx.stroke();
+        }
+      } else if (style === 'tarmac' || style === 'asphalt') {
+        ctx.fillStyle = '#111319';
+        ctx.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 3600; i++) {
+          const v = 18 + Math.floor(Math.random() * 18);
+          ctx.fillStyle = `rgba(${v},${v},${v + 5},0.35)`;
+          ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+        }
+      } else if (style === 'terrazzo') {
+        ctx.fillStyle = '#10241a';
+        ctx.fillRect(0, 0, 512, 512);
+        for (let i = 0; i < 600; i++) {
+          ctx.fillStyle = i % 3 === 0 ? 'rgba(245,158,11,0.2)' : 'rgba(255,255,255,0.08)';
+          ctx.fillRect(Math.random() * 512, Math.random() * 512, 4, 4);
+        }
+      } else {
+        ctx.fillStyle = '#0c0c10';
+        ctx.fillRect(0, 0, 512, 512);
+        ctx.strokeStyle = 'rgba(255,255,255,0.035)';
+        for (let p = 0; p <= 512; p += 128) {
+          ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, 512); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(512, p); ctx.stroke();
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(4, 34);
+      return tex;
+    }
+
+    function renderFramedPrintCanvas(canvas, incident, athleteName, accentHex, img = null) {
+      const W = canvas.width;
+      const H = canvas.height;
+      const ctx = canvas.getContext('2d');
+
+      const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+      bgGrad.addColorStop(0, '#0a0b10');
+      bgGrad.addColorStop(0.55, '#14151e');
+      bgGrad.addColorStop(1, '#08080c');
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, W, H);
+
+      if (img && img.naturalWidth > 0) {
+        const imgAspect = img.naturalWidth / img.naturalHeight;
+        const targetAspect = W / H;
+        let sx = 0, sy = 0, sw = img.naturalWidth, sh = img.naturalHeight;
+        if (imgAspect > targetAspect) {
+          sw = img.naturalHeight * targetAspect;
+          sx = (img.naturalWidth - sw) * 0.5;
+        } else {
+          sh = img.naturalWidth / targetAspect;
+          sy = (img.naturalHeight - sh) * 0.2;
+        }
+        ctx.drawImage(img, sx, sy, sw, sh, 0, 0, W, H);
+
+        // Top & bottom editorial scrim
+        const topScrim = ctx.createLinearGradient(0, 0, 0, H * 0.24);
+        topScrim.addColorStop(0, 'rgba(6, 7, 11, 0.85)');
+        topScrim.addColorStop(1, 'rgba(6, 7, 11, 0)');
+        ctx.fillStyle = topScrim;
+        ctx.fillRect(0, 0, W, H * 0.25);
+
+        const botScrim = ctx.createLinearGradient(0, H * 0.45, 0, H);
+        botScrim.addColorStop(0, 'rgba(6, 7, 11, 0)');
+        botScrim.addColorStop(0.55, 'rgba(6, 7, 11, 0.8)');
+        botScrim.addColorStop(1, 'rgba(6, 7, 11, 0.96)');
+        ctx.fillStyle = botScrim;
+        ctx.fillRect(0, H * 0.45, W, H * 0.55);
+      } else {
+        const rad = ctx.createRadialGradient(W * 0.5, H * 0.42, 30, W * 0.5, H * 0.42, W * 0.65);
+        rad.addColorStop(0, accentHex + '40');
+        rad.addColorStop(1, 'transparent');
+        ctx.fillStyle = rad;
+        ctx.fillRect(0, 0, W, H);
+
+        ctx.strokeStyle = accentHex + '55';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(W * 0.5, H * 0.42, 185, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.textAlign = 'center';
+        ctx.fillStyle = accentHex + '35';
+        ctx.font = '700 180px "Cormorant Garamond", Georgia, serif';
+        ctx.fillText(String(incident.bayIndex + 1).padStart(2, '0'), W * 0.5, H * 0.48);
+      }
+
+      // Inner Archival Border
+      ctx.strokeStyle = accentHex + '99';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(28, 28, W - 56, H - 56);
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = accentHex;
+      ctx.font = '600 18px "JetBrains Mono", monospace';
+      ctx.fillText(incident.bayLabel, W * 0.5, 76);
+
+      ctx.fillStyle = '#f8f5ee';
+      ctx.font = '600 26px "Cormorant Garamond", Georgia, serif';
+      ctx.fillText(athleteName.toUpperCase(), W * 0.5, 114);
+
+      // Score / Headline Badge
+      ctx.fillStyle = '#ffffff';
+      ctx.shadowColor = 'rgba(0,0,0,0.8)';
+      ctx.shadowBlur = 18;
+      const fontSize = incident.score.length > 7 ? 76 : 108;
+      ctx.font = `700 ${fontSize}px "Cormorant Garamond", Georgia, serif`;
+      ctx.fillText(incident.score, W * 0.5, H * 0.74);
+      ctx.shadowBlur = 0;
+
+      ctx.fillStyle = accentHex;
+      ctx.fillRect(W * 0.5 - 50, H * 0.775, 100, 3);
+
+      // Wrapped Incident Title
+      ctx.fillStyle = '#f4f1ea';
+      ctx.font = '600 28px "Cormorant Garamond", Georgia, serif';
+      const titleText = incident.title.length > 34 ? incident.title.slice(0, 33) + '…' : incident.title;
+      ctx.fillText(titleText, W * 0.5, H * 0.835);
+
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '400 16px "JetBrains Mono", monospace';
+      ctx.fillText(`${incident.date} · ${incident.venue}`, W * 0.5, H * 0.89);
+
+      ctx.fillStyle = accentHex;
+      ctx.font = '500 15px "JetBrains Mono", monospace';
+      ctx.fillText('CLICK FRAME FOR INCIDENT REPORT', W * 0.5, H - 56);
+    }
+
+    function createWallPlaqueTexture(incident, accentHex) {
+      const c = document.createElement('canvas');
+      c.width = 384;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#0e0e13';
+      ctx.fillRect(0, 0, 384, 256);
+      ctx.strokeStyle = accentHex;
+      ctx.lineWidth = 4;
+      ctx.strokeRect(10, 10, 364, 236);
+      ctx.textAlign = 'left';
+      ctx.fillStyle = accentHex;
+      ctx.font = '600 18px "JetBrains Mono", monospace';
+      ctx.fillText(incident.bayLabel, 26, 56);
+      ctx.fillStyle = '#f4f1ea';
+      ctx.font = '600 26px "Cormorant Garamond", Georgia, serif';
+      ctx.fillText(incident.score, 26, 106);
+      ctx.fillStyle = '#d6d3d1';
+      ctx.font = '400 16px "Inter", sans-serif';
+      const shortT = incident.title.length > 26 ? incident.title.slice(0, 25) + '…' : incident.title;
+      ctx.fillText(shortT, 26, 152);
+      ctx.fillStyle = '#9ca3af';
+      ctx.font = '400 14px "JetBrains Mono", monospace';
+      ctx.fillText(incident.date, 26, 206);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createMonolithTexture(athleteName, sportLabel, accentHex) {
+      const c = document.createElement('canvas');
+      c.width = 768;
+      c.height = 1152;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, 1152);
+      g.addColorStop(0, '#111116');
+      g.addColorStop(0.5, '#191713');
+      g.addColorStop(1, '#0c0c10');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 768, 1152);
+      ctx.strokeStyle = accentHex;
+      ctx.lineWidth = 5;
+      ctx.strokeRect(32, 32, 704, 1088);
+
+      ctx.textAlign = 'center';
+      ctx.fillStyle = accentHex;
+      ctx.font = '500 24px "JetBrains Mono", monospace';
+      ctx.fillText(`HANUMADE · ${sportLabel} WING`, 384, 150);
+
+      ctx.fillStyle = '#f8f5ee';
+      ctx.font = '700 240px "Cormorant Garamond", Georgia, serif';
+      ctx.fillText('24', 384, 520);
+
+      ctx.fillStyle = accentHex;
+      ctx.font = '600 34px "Cormorant Garamond", Georgia, serif';
+      ctx.fillText('CURATED ARCHIVAL INCIDENTS', 384, 620);
+
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '700 54px "Cormorant Garamond", Georgia, serif';
+      ctx.fillText(athleteName.toUpperCase(), 384, 780);
+
+      ctx.fillStyle = '#a8a29e';
+      ctx.font = '400 22px "JetBrains Mono", monospace';
+      ctx.fillText('THE 150 ARCHIVE · PERMANENT COLLECTION', 384, 980);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    // Sculpted 3D Artifacts for All 6 Sports
+    function buildArtifact3D(artifactId) {
+      const g = new THREE.Group();
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.25, metalness: 0.9 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x16161d, roughness: 0.45, metalness: 0.5 });
+      const silverMat = new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.25, metalness: 0.88 });
+
+      if (artifactId === 'cricket-bat') {
+        const willow = new THREE.MeshStandardMaterial({ color: 0xe6cda3, roughness: 0.5 });
+        const red = new THREE.MeshStandardMaterial({ color: 0xc8102e, roughness: 0.4 });
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.84, 0.045), willow);
+        blade.position.y = 0.42;
+        g.add(blade);
+        const sticker = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.36, 0.048), red);
+        sticker.position.y = 0.48;
+        g.add(sticker);
+        const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.024, 0.35, 14), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.8 }));
+        handle.position.y = 1.01;
+        g.add(handle);
+        g.position.y = -0.55;
+        g.rotation.z = -0.08;
+      } else if (artifactId === 'cricket-helmet') {
+        const navy = new THREE.MeshStandardMaterial({ color: 0x0c1b3a, roughness: 0.5, metalness: 0.2 });
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.24, 28, 20, 0, Math.PI * 2, 0, Math.PI * 0.62), navy);
+        dome.position.y = 0.06;
+        g.add(dome);
+        for (let i = 0; i < 3; i++) {
+          const bar = new THREE.Mesh(new THREE.TorusGeometry(0.23 - i * 0.01, 0.006, 8, 20, Math.PI * 0.85), silverMat);
+          bar.rotation.x = Math.PI / 2;
+          bar.position.set(0, -0.02 - i * 0.05, 0.04);
+          g.add(bar);
+        }
+        g.scale.setScalar(1.3);
+      } else if (artifactId === 'bball-trophy' || artifactId === 'football-cup') {
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.16, 24), darkMat);
+        base.position.y = -0.35;
+        g.add(base);
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.12, 0.48, 20), goldMat);
+        stem.position.y = -0.04;
+        g.add(stem);
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.19, 28, 28), goldMat);
+        orb.position.y = 0.3;
+        g.add(orb);
+      } else if (artifactId === 'bball-ball') {
+        const orange = new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.72 });
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(0.28, 32, 32), orange);
+        g.add(ball);
+        const seam1 = new THREE.Mesh(new THREE.TorusGeometry(0.282, 0.006, 8, 32), darkMat);
+        g.add(seam1);
+        const seam2 = new THREE.Mesh(new THREE.TorusGeometry(0.282, 0.006, 8, 32), darkMat);
+        seam2.rotation.y = Math.PI / 2;
+        g.add(seam2);
+      } else if (artifactId === 'football-ballon') {
+        const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.2, 0), darkMat);
+        rock.position.y = -0.25;
+        g.add(rock);
+        const sphere = new THREE.Mesh(new THREE.IcosahedronGeometry(0.24, 1), goldMat);
+        sphere.position.y = 0.14;
+        g.add(sphere);
+      } else if (artifactId === 'f1-helmet' || artifactId === 'moto-helmet') {
+        const shellColor = artifactId === 'f1-helmet' ? 0xfacc15 : 0x22d3ee;
+        const shellMat = new THREE.MeshStandardMaterial({ color: shellColor, roughness: 0.22, metalness: 0.4 });
+        const shell = new THREE.Mesh(new THREE.SphereGeometry(0.28, 32, 24), shellMat);
+        shell.scale.set(0.95, 0.95, 1.15);
+        g.add(shell);
+        const visor = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.27, 0.13, 24, 1, true, -0.9, 1.8), new THREE.MeshPhysicalMaterial({ color: 0x09090b, roughness: 0.08, metalness: 0.8 }));
+        visor.position.set(0, 0.03, 0.04);
+        g.add(visor);
+        if (artifactId === 'moto-helmet') {
+          const spoiler = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.06, 0.18), darkMat);
+          spoiler.position.set(0, 0.14, -0.28);
+          spoiler.rotation.x = -0.3;
+          g.add(spoiler);
+        }
+      } else if (artifactId === 'f1-wheel') {
+        const plate = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.32, 0.06), darkMat);
+        g.add(plate);
+        const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.12), new THREE.MeshBasicMaterial({ color: 0x38bdf8 }));
+        screen.position.set(0, 0.05, 0.032);
+        g.add(screen);
+        [-0.14, -0.05, 0.05, 0.14].forEach((x, idx) => {
+          const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.03, 12), idx % 2 === 0 ? goldMat : new THREE.MeshStandardMaterial({ color: 0xef4444 }));
+          dial.rotation.x = Math.PI / 2;
+          dial.position.set(x, -0.07, 0.035);
+          g.add(dial);
+        });
+      } else if (artifactId === 'moto-wheel') {
+        const tire = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.1, 18, 36), new THREE.MeshStandardMaterial({ color: 0x141418, roughness: 0.85 }));
+        g.add(tire);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.025, 12, 32), goldMat);
+        g.add(rim);
+        const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.03, 24), silverMat);
+        disc.rotation.x = Math.PI / 2;
+        g.add(disc);
+      } else if (artifactId === 'baseball-bat') {
+        const ash = new THREE.MeshStandardMaterial({ color: 0xdcb98a, roughness: 0.45 });
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.02, 1.05, 20), ash);
+        g.add(barrel);
+        const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.03, 16), darkMat);
+        knob.position.y = -0.54;
+        g.add(knob);
+        g.rotation.z = -0.14;
+      } else {
+        const plate = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 0.05, 5), goldMat);
+        plate.position.y = -0.22;
+        g.add(plate);
+        const ball = new THREE.Mesh(new THREE.SphereGeometry(0.15, 28, 28), new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 }));
+        ball.position.y = 0.05;
+        g.add(ball);
+        const stitch = new THREE.Mesh(new THREE.TorusGeometry(0.152, 0.008, 8, 28), new THREE.MeshStandardMaterial({ color: 0xdc2626 }));
+        stitch.position.y = 0.05;
+        stitch.rotation.x = 0.6;
+        g.add(stitch);
+      }
+
+      return g;
+    }
+
+    // =========================================================================
+    // 5. MAIN MUSEUM APPLICATION (DOMContentLoaded-SAFE)
+    // =========================================================================
+    function initMuseum() {
+      const container = document.getElementById('canvas-container');
+      if (!container) return;
+
+      let renderer, scene, camera;
+      try {
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.18;
+        renderer.outputColorSpace = THREE.SRGBColorSpace;
+        container.appendChild(renderer.domElement);
+      } catch (err) {
+        document.getElementById('webgl-error')?.classList.remove('hidden');
+        return;
+      }
+
+      const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+      scene = new THREE.Scene();
+
+      const EYE_HEIGHT = 1.65;
+      camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 160);
+
+      // Long Grand Exhibition Path: Entrance (3.5) -> 24-Image Hall (-5.5 to -74) -> 3D Vault (-90) -> Rotunda (-112)
+      const walkSpline = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, EYE_HEIGHT, 3.5),
+        new THREE.Vector3(0, EYE_HEIGHT, -26.0),
+        new THREE.Vector3(0, EYE_HEIGHT, -54.0),
+        new THREE.Vector3(0, EYE_HEIGHT, -76.0),
+        new THREE.Vector3(0, EYE_HEIGHT, -88.0),
+        new THREE.Vector3(0, EYE_HEIGHT, -108.5)
+      ]);
+      camera.position.copy(walkSpline.getPointAt(0));
+
+      // Root group cleared & rebuilt cleanly when switching athletes
+      let museumGroup = new THREE.Group();
+      scene.add(museumGroup);
+
+      // Dynamic Focus Spotlight (tracks hovered or inspected artwork for 60fps performance)
+      const focusLight = new THREE.PointLight(0xffe6bd, 0, 12, 1.5);
+      scene.add(focusLight);
+
+      // Persistent Ambient Dust
+      const DUST_COUNT = 260;
+      const dustPos = new Float32Array(DUST_COUNT * 3);
+      const dustSpeed = new Float32Array(DUST_COUNT);
+      for (let i = 0; i < DUST_COUNT; i++) {
+        dustPos[i * 3] = (Math.random() - 0.5) * 12;
+        dustPos[i * 3 + 1] = Math.random() * 5.6 + 0.3;
+        dustPos[i * 3 + 2] = Math.random() * -122 + 4;
+        dustSpeed[i] = 0.07 + Math.random() * 0.12;
+      }
+      const dustGeo = new THREE.BufferGeometry();
+      dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+      const dustPoints = new THREE.Points(
+        dustGeo,
+        new THREE.PointsMaterial({ color: 0xffe4b5, size: 0.036, transparent: true, opacity: 0.42, depthWrite: false, blending: THREE.AdditiveBlending })
+      );
+      scene.add(dustPoints);
+
+      // Scene State
+      let currentAthlete = ALL_ATHLETES[0]; // Virat Kohli default
+      let buildToken = 0;
+      let clickableMeshes = [];
+      let posterObjects = [];
+      let artifactObjects = [];
+      let haloRing = null;
+      let monolithGroup = null;
+
+      // Visitor & Navigation State
+      let hasEntered = false;
+      let splineT = 0;
+      let targetSplineT = 0;
+      let bobPhase = 0;
+      let prevCamZ = 3.5;
+      let mouseNDC = new THREE.Vector2(0, 0);
+      let targetYaw = 0, targetPitch = 0, currentYaw = 0, currentPitch = 0;
+      const keys = { forward: false, backward: false };
+      let activeInspect = null; // { type: 'poster' | 'artifact', index: number }
+      let hoveredTarget = null;
+      const currentLookTarget = new THREE.Vector3(0, EYE_HEIGHT, -10);
+      const raycaster = new THREE.Raycaster();
+
+      // Print Storefront State
+      let selectedSize = 'A1 Framed';
+      let selectedPrice = 195;
+      let selectedFrame = 'Obsidian';
+      let cart = [];
+
+      // DOM References
+      const dirOverlay = document.getElementById('directory-overlay');
+      const rosterGrid = document.getElementById('roster-grid');
+      const rosterSearch = document.getElementById('roster-search');
+      const hudHeader = document.getElementById('hud-header');
+      const hudFooter = document.getElementById('hud-footer');
+      const hudSportBadge = document.getElementById('hud-sport-badge');
+      const hudArchLabel = document.getElementById('hud-arch-label');
+      const hudAthleteName = document.getElementById('hud-athlete-name');
+      const zoneLabel = document.getElementById('current-zone-label');
+      const hoverPrompt = document.getElementById('hover-prompt');
+      const hoverPromptText = document.getElementById('hover-prompt-text');
+      const inspectPanel = document.getElementById('inspect-panel');
+      const plaqueBay = document.getElementById('plaque-bay');
+      const plaqueTitle = document.getElementById('plaque-title');
+      const plaqueSubtitle = document.getElementById('plaque-subtitle');
+      const plaqueDesc = document.getElementById('plaque-desc');
+      const plaqueStats = document.getElementById('plaque-stats');
+      const incidentPhotoWrap = document.getElementById('incident-photo-wrap');
+      const incidentPhotoImg = document.getElementById('incident-photo-img');
+      const incidentDatePill = document.getElementById('incident-date-pill');
+      const incidentVenuePill = document.getElementById('incident-venue-pill');
+      const artifactRotateBox = document.getElementById('artifact-rotate-box');
+      const artifactRotateSlider = document.getElementById('artifact-rotate-slider');
+      const artifactZoomSlider = document.getElementById('artifact-zoom-slider');
+      const printShopBox = document.getElementById('print-shop-box');
+      const printPriceDisplay = document.getElementById('print-price-display');
+      const showInfoBar = document.getElementById('show-info-bar');
+      const toastPill = document.getElementById('toast-pill');
+      const wingButtons = Array.from(document.querySelectorAll('.wing-btn'));
+      const indexModal = document.getElementById('index-modal');
+      const indexModalTitle = document.getElementById('index-modal-title');
+      const indexGrid = document.getElementById('index-grid');
+      const cartModal = document.getElementById('cart-modal');
+      const cartItemsEl = document.getElementById('cart-items');
+      const cartTotalEl = document.getElementById('cart-total');
+      const cartBadge = document.getElementById('cart-badge');
+
+      function showToast(msg) {
+        if (!toastPill) return;
+        toastPill.textContent = msg;
+        toastPill.style.opacity = '1';
+        clearTimeout(showToast._t);
+        showToast._t = setTimeout(() => { toastPill.style.opacity = '0'; }, 2400);
+      }
+
+      function disposeMuseumGroup() {
+        museumGroup.traverse((obj) => {
+          if (obj.geometry) obj.geometry.dispose();
+          if (obj.material) {
+            const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+            mats.forEach((m) => {
+              if (m.map) m.map.dispose();
+              m.dispose();
+            });
+          }
+        });
+        scene.remove(museumGroup);
+        museumGroup = new THREE.Group();
+        scene.add(museumGroup);
+        clickableMeshes = [];
+        posterObjects = [];
+        artifactObjects = [];
+        haloRing = null;
+        monolithGroup = null;
+      }
+
+      // =====================================================================
+      // 6. BUILD COMPLETE 24-IMAGE MUSEUM SCENE FOR ANY OF THE 150 ATHLETES
+      // =====================================================================
+      function buildMuseumScene(athleteId) {
+        const found = ALL_ATHLETES.find((a) => a.id === athleteId) || ALL_ATHLETES[0];
+        currentAthlete = found;
+        const myToken = ++buildToken;
+        const arch = SPORT_ARCHITECTURES[found.sport];
+
+        closeInspect();
+        disposeMuseumGroup();
+
+        scene.background = new THREE.Color(arch.bgHex);
+        scene.fog = new THREE.FogExp2(arch.fogHex, 0.0145);
+
+        // Update HUD labels
+        if (hudSportBadge) hudSportBadge.textContent = arch.label;
+        if (hudArchLabel) hudArchLabel.textContent = arch.archName;
+        if (hudAthleteName) hudAthleteName.textContent = found.name.toUpperCase();
+        if (indexModalTitle) indexModalTitle.textContent = `${found.name} · 24 Historic Incidents`;
+
+        // Base Lighting
+        museumGroup.add(new THREE.AmbientLight(0xfff5e6, 0.45));
+        museumGroup.add(new THREE.HemisphereLight(0xffe9cc, 0x0b0b12, 0.35));
+
+        const floorTex = createFloorTexture(arch.floorStyle);
+        const wallMat = new THREE.MeshStandardMaterial({ color: arch.wallHex, roughness: 0.86, metalness: 0.1 });
+        const ribMat = new THREE.MeshStandardMaterial({ color: arch.ribHex, roughness: 0.72, metalness: 0.2 });
+        const floorMat = new THREE.MeshStandardMaterial({ color: arch.floorHex, map: floorTex, roughness: 0.24, metalness: 0.35 });
+        const frameMat = new THREE.MeshStandardMaterial({ color: arch.frameHex, roughness: 0.28, metalness: 0.86 });
+        const matteBlackMat = new THREE.MeshStandardMaterial({ color: 0x131318, roughness: 0.48, metalness: 0.5 });
+        const matBoardMat = new THREE.MeshStandardMaterial({ color: 0xf2ede3, roughness: 0.92 });
+        const coveMat = new THREE.MeshBasicMaterial({ color: arch.coveHex });
+
+        // Continuous Gallery Floor
+        const floorMesh = new THREE.Mesh(new THREE.PlaneGeometry(28, 145), floorMat);
+        floorMesh.rotation.x = -Math.PI / 2;
+        floorMesh.position.set(0, 0, -60);
+        museumGroup.add(floorMesh);
+
+        // -------------------------------------------------------------------
+        // SECTION 1: 24-IMAGE INCIDENT EXHIBITION HALL (z = +6 to z = -80)
+        // -------------------------------------------------------------------
+        const CORR_W = 9.2;
+        const CORR_H = 5.4;
+        const CORR_LEN = 86;
+        const CORR_Z_MID = -37;
+
+        const leftWall = new THREE.Mesh(new THREE.PlaneGeometry(CORR_LEN, CORR_H), wallMat);
+        leftWall.rotation.y = Math.PI / 2;
+        leftWall.position.set(-CORR_W / 2, CORR_H / 2, CORR_Z_MID);
+        museumGroup.add(leftWall);
+
+        const rightWall = new THREE.Mesh(new THREE.PlaneGeometry(CORR_LEN, CORR_H), wallMat);
+        rightWall.rotation.y = -Math.PI / 2;
+        rightWall.position.set(CORR_W / 2, CORR_H / 2, CORR_Z_MID);
+        museumGroup.add(rightWall);
+
+        const backWall = new THREE.Mesh(new THREE.PlaneGeometry(CORR_W, CORR_H), wallMat);
+        backWall.position.set(0, CORR_H / 2, 6);
+        backWall.rotation.y = Math.PI;
+        museumGroup.add(backWall);
+
+        const ceiling = new THREE.Mesh(new THREE.PlaneGeometry(CORR_W, CORR_LEN), wallMat);
+        ceiling.rotation.x = Math.PI / 2;
+        ceiling.position.set(0, CORR_H, CORR_Z_MID);
+        museumGroup.add(ceiling);
+
+        // Recessed Wall Baseboards & Ceiling Track Lighting Rails
+        [-CORR_W / 2 + 0.04, CORR_W / 2 - 0.04].forEach((x) => {
+          const baseb = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.24, CORR_LEN), matteBlackMat);
+          baseb.position.set(x, 0.12, CORR_Z_MID);
+          museumGroup.add(baseb);
+        });
+
+        [-CORR_W / 2 + 1.35, CORR_W / 2 - 1.35].forEach((x) => {
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, CORR_LEN - 4), matteBlackMat);
+          rail.position.set(x, CORR_H - 0.14, CORR_Z_MID);
+          museumGroup.add(rail);
+        });
+
+        [-CORR_W / 2 + 0.36, CORR_W / 2 - 0.36].forEach((x) => {
+          const cove = new THREE.Mesh(new THREE.BoxGeometry(0.07, 0.05, CORR_LEN), coveMat);
+          cove.position.set(x, CORR_H - 0.08, CORR_Z_MID);
+          museumGroup.add(cove);
+        });
+
+        // Architectural Ribs & Evenly Spaced Overhead Gallery Lights (6 lights = 60fps smooth)
+        const ribGeo = new THREE.BoxGeometry(0.3, CORR_H, 0.38);
+        const beamGeo = new THREE.BoxGeometry(CORR_W, 0.34, 0.38);
+        for (let z = 3; z >= -79; z -= 6) {
+          const rL = new THREE.Mesh(ribGeo, ribMat);
+          rL.position.set(-CORR_W / 2 + 0.15, CORR_H / 2, z);
+          museumGroup.add(rL);
+          const rR = new THREE.Mesh(ribGeo, ribMat);
+          rR.position.set(CORR_W / 2 - 0.15, CORR_H / 2, z);
+          museumGroup.add(rR);
+          const bm = new THREE.Mesh(beamGeo, ribMat);
+          bm.position.set(0, CORR_H - 0.17, z);
+          museumGroup.add(bm);
+        }
+
+        for (let z = -6; z >= -74; z -= 13.5) {
+          const hallLight = new THREE.PointLight(0xffe7c4, 15, 22, 1.4);
+          hallLight.position.set(0, 4.7, z);
+          museumGroup.add(hallLight);
+        }
+
+        // Leather & Brass Center Gallery Viewing Benches (Realistic Museum Touch)
+        const leatherMat = new THREE.MeshStandardMaterial({ color: 0x1c1816, roughness: 0.65, metalness: 0.08 });
+        [-14.5, -38.5, -62.5].forEach((bz) => {
+          const bench = new THREE.Group();
+          bench.position.set(0, 0, bz);
+          const cushion = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.14, 2.8), leatherMat);
+          cushion.position.y = 0.48;
+          bench.add(cushion);
+          const trim = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.04, 2.84), frameMat);
+          trim.position.y = 0.4;
+          bench.add(trim);
+          [-1.05, 1.05].forEach((lz) => {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.4, 0.08), matteBlackMat);
+            leg.position.set(0, 0.2, lz);
+            bench.add(leg);
+          });
+          museumGroup.add(bench);
+        });
+
+        // -------------------------------------------------------------------
+        // MOUNT ALL 24 FRAMED INCIDENT IMAGES (12 LEFT + 12 RIGHT)
+        // -------------------------------------------------------------------
+        const incidents = get24IncidentsForAthlete(found);
+        const POSTER_W = 1.62;
+        const POSTER_H = 2.18;
+        const MAT_PAD = 0.15;
+        const FRAME_W = POSTER_W + MAT_PAD * 2;
+        const FRAME_H = POSTER_H + MAT_PAD * 2;
+
+        const coneGeo = new THREE.ConeGeometry(1.35, 3.4, 16, 1, true);
+        const sharedGlassMat = new THREE.MeshPhysicalMaterial({
+          color: 0xffffff,
+          transparent: true,
+          opacity: 0.07,
+          roughness: 0.08,
+          clearcoat: 1.0
+        });
+
+        incidents.forEach((incident, idx) => {
+          const group = new THREE.Group();
+          const isLeft = incident.side === 'left';
+          const wallX = isLeft ? -CORR_W / 2 + 0.05 : CORR_W / 2 - 0.05;
+
+          group.position.set(wallX, 2.02, incident.z);
+          group.rotation.y = isLeft ? Math.PI / 2 : -Math.PI / 2;
+
+          // Physical Frame + Bevel + Mat Board
+          const outerFrame = new THREE.Mesh(new THREE.BoxGeometry(FRAME_W + 0.14, FRAME_H + 0.14, 0.09), matteBlackMat);
+          outerFrame.position.z = 0.045;
+          group.add(outerFrame);
+
+          const accentBevel = new THREE.Mesh(new THREE.BoxGeometry(FRAME_W + 0.04, FRAME_H + 0.04, 0.105), frameMat);
+          accentBevel.position.z = 0.052;
+          group.add(accentBevel);
+
+          const matBoard = new THREE.Mesh(new THREE.BoxGeometry(FRAME_W - 0.02, FRAME_H - 0.02, 0.114), matBoardMat);
+          matBoard.position.z = 0.057;
+          group.add(matBoard);
+
+          // Poster Canvas Texture
+          const canvas = document.createElement('canvas');
+          canvas.width = 768;
+          canvas.height = 1024;
+          renderFramedPrintCanvas(canvas, incident, found.name, arch.accentHex, null);
+          const tex = new THREE.CanvasTexture(canvas);
+          tex.colorSpace = THREE.SRGBColorSpace;
+          tex.anisotropy = Math.min(8, maxAnisotropy);
+
+          const artMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.42, metalness: 0.05 });
+          const artMesh = new THREE.Mesh(new THREE.PlaneGeometry(POSTER_W, POSTER_H), artMat);
+          artMesh.position.z = 0.118;
+          group.add(artMesh);
+
+          const glass = new THREE.Mesh(new THREE.PlaneGeometry(FRAME_W - 0.02, FRAME_H - 0.02), sharedGlassMat);
+          glass.position.z = 0.13;
+          group.add(glass);
+
+          // Legible Wall Plaque Beside Frame
+          const plaqueX = isLeft ? FRAME_W / 2 + 0.34 : -(FRAME_W / 2 + 0.34);
+          const plaqueTex = createWallPlaqueTexture(incident, arch.accentHex);
+          const plaque = new THREE.Mesh(
+            new THREE.BoxGeometry(0.44, 0.3, 0.024),
+            [matteBlackMat, matteBlackMat, matteBlackMat, matteBlackMat, new THREE.MeshStandardMaterial({ map: plaqueTex, roughness: 0.4 }), matteBlackMat]
+          );
+          plaque.position.set(plaqueX, -0.5, 0.015);
+          group.add(plaque);
+
+          // Generous Invisible Clickable Hitbox covering Frame + Plaque (Guarantees Easy Clicking)
+          const hitMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(FRAME_W + 0.95, FRAME_H + 0.3),
+            new THREE.MeshBasicMaterial({ visible: false })
+          );
+          hitMesh.position.set(isLeft ? 0.25 : -0.25, 0, 0.16);
+          hitMesh.userData = { type: 'poster', index: idx };
+          group.add(hitMesh);
+          clickableMeshes.push(hitMesh);
+
+          // 30-Degree Ceiling Track Spotlight Fixture + Volumetric Light Cone
+          const fixture = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.075, 0.2, 10), matteBlackMat);
+          fixture.position.set(0, 2.7, 1.15);
+          fixture.rotation.x = Math.PI / 4;
+          group.add(fixture);
+
+          const coneMat = new THREE.MeshBasicMaterial({
+            color: 0xffe4be,
+            transparent: true,
+            opacity: 0.032,
+            side: THREE.DoubleSide,
+            depthWrite: false,
+            blending: THREE.AdditiveBlending
+          });
+          const cone = new THREE.Mesh(coneGeo, coneMat);
+          cone.position.set(0, 1.12, 0.56);
+          cone.rotation.x = -0.22;
+          group.add(cone);
+
+          museumGroup.add(group);
+
+          const inspectDist = 2.05;
+          posterObjects.push({
+            incident,
+            canvas,
+            tex,
+            coneMat,
+            photoUrl: null,
+            inspectPos: new THREE.Vector3(isLeft ? wallX + inspectDist : wallX - inspectDist, 2.0, incident.z),
+            inspectLookAt: new THREE.Vector3(wallX, 2.02, incident.z),
+            lightPos: new THREE.Vector3(isLeft ? wallX + 1.35 : wallX - 1.35, 3.6, incident.z)
+          });
+        });
+
+        // -------------------------------------------------------------------
+        // SECTION 2: 3D ARTIFACT VAULT (z = -80 to z = -100)
+        // -------------------------------------------------------------------
+        const VAULT_W = 14.2;
+        const VAULT_H = 6.2;
+        const VAULT_LEN = 20;
+        const VAULT_Z = -90;
+
+        const vLeft = new THREE.Mesh(new THREE.PlaneGeometry(VAULT_LEN, VAULT_H), wallMat);
+        vLeft.rotation.y = Math.PI / 2;
+        vLeft.position.set(-VAULT_W / 2, VAULT_H / 2, VAULT_Z);
+        museumGroup.add(vLeft);
+
+        const vRight = new THREE.Mesh(new THREE.PlaneGeometry(VAULT_LEN, VAULT_H), wallMat);
+        vRight.rotation.y = -Math.PI / 2;
+        vRight.position.set(VAULT_W / 2, VAULT_H / 2, VAULT_Z);
+        museumGroup.add(vRight);
+
+        const vCeil = new THREE.Mesh(new THREE.PlaneGeometry(VAULT_W, VAULT_LEN), wallMat);
+        vCeil.rotation.x = Math.PI / 2;
+        vCeil.position.set(0, VAULT_H, VAULT_Z);
+        museumGroup.add(vCeil);
+
+        const vaultLight = new THREE.PointLight(0xffe6bd, 18, 24, 1.4);
+        vaultLight.position.set(0, 5.2, VAULT_Z);
+        museumGroup.add(vaultLight);
+
+        arch.artifacts.forEach((artSpec, idx) => {
+          const xPos = idx === 0 ? -2.7 : 2.7;
+          const zPos = VAULT_Z - 1.5;
+          const yaw = idx === 0 ? 0.28 : -0.28;
+
+          const pedGroup = new THREE.Group();
+          pedGroup.position.set(xPos, 0, zPos);
+          pedGroup.rotation.y = yaw;
+
+          const base = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.02, 1.55), matteBlackMat);
+          base.position.y = 0.51;
+          base.userData = { type: 'artifact', index: idx };
+          pedGroup.add(base);
+          clickableMeshes.push(base);
+
+          const collar = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.06, 1.6), frameMat);
+          collar.position.y = 1.02;
+          pedGroup.add(collar);
+
+          const vitrineMat = new THREE.MeshPhysicalMaterial({
+            color: 0xdbeafe,
+            transparent: true,
+            opacity: 0.14,
+            roughness: 0.08,
+            clearcoat: 1.0,
+            depthWrite: false
+          });
+          const vitrine = new THREE.Mesh(new THREE.BoxGeometry(1.46, 1.9, 1.46), vitrineMat);
+          vitrine.position.y = 1.98;
+          vitrine.userData = { type: 'artifact', index: idx };
+          pedGroup.add(vitrine);
+          clickableMeshes.push(vitrine);
+
+          const cap = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.06, 1.5), frameMat);
+          cap.position.y = 2.94;
+          pedGroup.add(cap);
+
+          const turntable = new THREE.Group();
+          turntable.position.y = 1.92;
+          turntable.add(buildArtifact3D(artSpec.id));
+          pedGroup.add(turntable);
+
+          museumGroup.add(pedGroup);
+
+          const forwardDir = new THREE.Vector3(0, 0, 1).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+          const centerPos = new THREE.Vector3(xPos, 1.92, zPos);
+
+          artifactObjects.push({
+            spec: artSpec,
+            turntable,
+            vitrineMat,
+            forwardDir,
+            centerPos,
+            manualRotY: 0,
+            manualTiltX: 0,
+            zoomDist: 1.35
+          });
+        });
+
+        // -------------------------------------------------------------------
+        // SECTION 3: LEGACY ROTUNDA (z = -114)
+        // -------------------------------------------------------------------
+        const ROTUNDA_Z = -114;
+        const ROTUNDA_R = 11.2;
+        const ROTUNDA_H = 7.6;
+
+        const rotWall = new THREE.Mesh(
+          new THREE.CylinderGeometry(ROTUNDA_R, ROTUNDA_R, ROTUNDA_H, 44, 1, true, 0.42, Math.PI * 2 - 0.84),
+          new THREE.MeshStandardMaterial({ color: arch.wallHex, roughness: 0.88, side: THREE.BackSide })
+        );
+        rotWall.position.set(0, ROTUNDA_H / 2, ROTUNDA_Z);
+        museumGroup.add(rotWall);
+
+        const oculusRim = new THREE.Mesh(new THREE.TorusGeometry(2.8, 0.09, 14, 44), frameMat);
+        oculusRim.rotation.x = Math.PI / 2;
+        oculusRim.position.set(0, ROTUNDA_H - 0.1, ROTUNDA_Z);
+        museumGroup.add(oculusRim);
+
+        monolithGroup = new THREE.Group();
+        monolithGroup.position.set(0, 2.55, ROTUNDA_Z);
+        const monoTex = createMonolithTexture(found.name, arch.label, arch.accentHex);
+        const monoBody = new THREE.Mesh(
+          new THREE.BoxGeometry(2.05, 3.05, 0.24),
+          [frameMat, frameMat, frameMat, frameMat, new THREE.MeshStandardMaterial({ map: monoTex, roughness: 0.35 }), new THREE.MeshStandardMaterial({ map: monoTex, roughness: 0.35 })]
+        );
+        monolithGroup.add(monoBody);
+
+        haloRing = new THREE.Mesh(new THREE.TorusGeometry(2.15, 0.028, 12, 56), frameMat);
+        haloRing.rotation.x = Math.PI / 2.2;
+        monolithGroup.add(haloRing);
+        museumGroup.add(monolithGroup);
+
+        const rotLight = new THREE.PointLight(0xffe2b0, 20, 24, 1.4);
+        rotLight.position.set(0, 5.8, ROTUNDA_Z + 1.8);
+        museumGroup.add(rotLight);
+
+        // Reset Walk Position to Entrance
+        splineT = 0;
+        targetSplineT = 0;
+        camera.position.copy(walkSpline.getPointAt(0));
+
+        // Build 24-Incident Quick Index Grid
+        renderIndexModalGrid();
+
+        // Asynchronously Fetch Real Wikimedia Photos & Apply to All 24 Frames
+        fetchAthletePhotos24(found.name, arch.label).then((urls) => {
+          if (myToken !== buildToken || urls.length === 0) return;
+
+          posterObjects.forEach((pObj, idx) => {
+            const url = urls[idx % urls.length];
+            pObj.photoUrl = url;
+            const img = new Image();
+            img.crossOrigin = 'anonymous';
+            img.onload = () => {
+              if (myToken !== buildToken) return;
+              renderFramedPrintCanvas(pObj.canvas, pObj.incident, found.name, arch.accentHex, img);
+              pObj.tex.needsUpdate = true;
+              // If user is currently viewing this Incident Card, live-update the card photo
+              if (activeInspect && activeInspect.type === 'poster' && activeInspect.index === idx && incidentPhotoImg) {
+                incidentPhotoImg.src = url;
+              }
+            };
+            img.src = url;
+          });
+        });
+      }
+
+      // =====================================================================
+      // 7. INCIDENT DETAIL CARD & 24-INDEX UI
+      // =====================================================================
+      function renderIndexModalGrid() {
+        if (!indexGrid) return;
+        indexGrid.innerHTML = posterObjects
+          .map((pObj, i) => `
+            <button data-jump-poster="${i}" class="group flex flex-col justify-between rounded-xl border border-stone-800 bg-zinc-950/90 p-3.5 text-left transition hover:border-amber-400/60 hover:bg-stone-900/90">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-mono-plaque text-[9px] uppercase tracking-[0.2em] text-amber-400">${pObj.incident.bayLabel}</span>
+                <span class="rounded bg-amber-500/15 px-2 py-0.5 font-mono-plaque text-[9px] text-amber-200">${pObj.incident.score}</span>
+              </div>
+              <p class="mt-1.5 font-serif-editorial text-xl text-stone-100 group-hover:text-amber-100">${pObj.incident.title}</p>
+              <p class="mt-1 font-mono-plaque text-[9px] uppercase tracking-[0.12em] text-stone-500">${pObj.incident.date} · ${pObj.incident.venue}</p>
+            </button>
+          `)
+          .join('');
+
+        indexGrid.querySelectorAll('[data-jump-poster]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.jumpPoster);
+            closeModal(indexModal);
+            openInspect('poster', idx);
+          });
+        });
+      }
+
+      function openInspect(type, index) {
+        activeInspect = { type, index };
+        if (hoverPrompt) hoverPrompt.style.opacity = '0';
+        document.body.style.cursor = 'default';
+        showInfoBar?.classList.add('hidden');
+
+        if (type === 'poster') {
+          const pObj = posterObjects[index];
+          if (!pObj) return;
+          const inc = pObj.incident;
+
+          if (plaqueBay) plaqueBay.textContent = inc.bayLabel;
+          if (plaqueTitle) plaqueTitle.textContent = inc.title;
+          if (plaqueSubtitle) plaqueSubtitle.textContent = inc.subtitle;
+          if (plaqueDesc) plaqueDesc.textContent = inc.desc;
+          if (incidentDatePill) incidentDatePill.textContent = inc.date;
+          if (incidentVenuePill) incidentVenuePill.textContent = inc.venue;
+
+          if (incidentPhotoWrap && incidentPhotoImg) {
+            incidentPhotoWrap.classList.remove('hidden');
+            incidentPhotoImg.src = pObj.photoUrl || pObj.canvas.toDataURL('image/jpeg', 0.85);
+            incidentPhotoImg.onerror = () => {
+              incidentPhotoImg.src = pObj.canvas.toDataURL('image/jpeg', 0.85);
+            };
+          }
+
+          if (plaqueStats) {
+            plaqueStats.innerHTML = inc.stats
+              .map(([lbl, val]) => `<div class="rounded-lg border border-stone-800/90 bg-stone-900/60 p-2.5"><p class="font-mono-plaque text-[9px] uppercase tracking-[0.16em] text-stone-400">${lbl}</p><p class="mt-0.5 font-serif-editorial text-lg text-amber-100">${val}</p></div>`)
+              .join('');
+          }
+
+          artifactRotateBox?.classList.add('hidden');
+          printShopBox?.classList.remove('hidden');
+
+          // Move dynamic focus light to this artwork
+          focusLight.position.copy(pObj.lightPos);
+          focusLight.intensity = 14;
+        } else {
+          const aObj = artifactObjects[index];
+          if (!aObj) return;
+          aObj.zoomDist = 1.35;
+          aObj.manualTiltX = 0;
+
+          if (plaqueBay) plaqueBay.textContent = `3D ARTIFACT VAULT · #${index + 1}`;
+          if (plaqueTitle) plaqueTitle.textContent = aObj.spec.name;
+          if (plaqueSubtitle) plaqueSubtitle.textContent = aObj.spec.sub;
+          if (plaqueDesc) plaqueDesc.textContent = aObj.spec.desc;
+
+          incidentPhotoWrap?.classList.add('hidden');
+          printShopBox?.classList.add('hidden');
+          artifactRotateBox?.classList.remove('hidden');
+
+          if (plaqueStats) {
+            plaqueStats.innerHTML = `
+              <div class="rounded-lg border border-stone-800/90 bg-stone-900/60 p-2.5"><p class="font-mono-plaque text-[9px] uppercase text-stone-400">Athlete</p><p class="mt-0.5 font-serif-editorial text-lg text-amber-100">${currentAthlete.name}</p></div>
+              <div class="rounded-lg border border-stone-800/90 bg-stone-900/60 p-2.5"><p class="font-mono-plaque text-[9px] uppercase text-stone-400">Inspection</p><p class="mt-0.5 font-serif-editorial text-lg text-amber-100">360° Interactive</p></div>
+            `;
+          }
+
+          if (artifactRotateSlider) artifactRotateSlider.value = '0';
+          if (artifactZoomSlider) artifactZoomSlider.value = '1.35';
+          focusLight.position.set(aObj.centerPos.x, aObj.centerPos.y + 1.5, aObj.centerPos.z + 1.0);
+          focusLight.intensity = 16;
+        }
+
+        inspectPanel?.classList.remove('panel-hidden');
+        inspectPanel?.classList.add('panel-visible');
+      }
+
+      function closeInspect() {
+        activeInspect = null;
+        focusLight.intensity = 0;
+        showInfoBar?.classList.add('hidden');
+        inspectPanel?.classList.remove('panel-visible');
+        inspectPanel?.classList.add('panel-hidden');
+      }
+
+      function setInfoHidden(hidden) {
+        if (hidden) {
+          inspectPanel?.classList.remove('panel-visible');
+          inspectPanel?.classList.add('panel-hidden');
+          showInfoBar?.classList.remove('hidden');
+          showInfoBar?.classList.add('flex');
+        } else {
+          showInfoBar?.classList.add('hidden');
+          showInfoBar?.classList.remove('flex');
+          inspectPanel?.classList.remove('panel-hidden');
+          inspectPanel?.classList.add('panel-visible');
+        }
+      }
+
+      function openModal(el) {
+        el?.classList.remove('overlay-hidden');
+        el?.classList.add('overlay-visible');
+      }
+
+      function closeModal(el) {
+        el?.classList.remove('overlay-visible');
+        el?.classList.add('overlay-hidden');
+      }
+
+      // =====================================================================
+      // 8. 150-ATHLETE DIRECTORY & PRINT BAG LOGIC
+      // =====================================================================
+      let activeSportFilter = 'all';
+
+      function renderRosterGrid() {
+        if (!rosterGrid) return;
+        const q = (rosterSearch?.value || '').trim().toLowerCase();
+        const filtered = ALL_ATHLETES.filter((a) => {
+          const matchSport = activeSportFilter === 'all' || a.sport === activeSportFilter;
+          const matchQuery = !q || a.name.toLowerCase().includes(q) || a.sport.includes(q);
+          return matchSport && matchQuery;
+        });
+
+        rosterGrid.innerHTML = filtered
+          .map((a) => {
+            const arch = SPORT_ARCHITECTURES[a.sport];
+            const isSelected = a.id === currentAthlete.id;
+            return `
+              <button data-athlete="${a.id}" class="flex flex-col justify-between rounded-xl border ${isSelected ? 'border-amber-400 bg-amber-500/15' : 'border-stone-800 bg-zinc-950/85'} p-3.5 text-left transition hover:border-amber-400/65 hover:bg-stone-900">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="font-mono-plaque text-[9px] uppercase tracking-[0.18em]" style="color:${arch.accentHex}">${arch.label}</span>
+                  <span class="font-mono-plaque text-[9px] text-stone-500">#${String(a.rank).padStart(2, '0')}</span>
+                </div>
+                <p class="mt-2 font-serif-editorial text-xl font-semibold text-stone-100">${a.name}</p>
+                <p class="mt-1 font-mono-plaque text-[9px] uppercase tracking-[0.12em] text-stone-400">24 Incidents · Enter Wing →</p>
+              </button>
+            `;
+          })
+          .join('');
+
+        rosterGrid.querySelectorAll('[data-athlete]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            buildMuseumScene(btn.dataset.athlete);
+            enterGallery();
+          });
+        });
+      }
+
+      function enterGallery() {
+        hasEntered = true;
+        closeModal(dirOverlay);
+        if (hudHeader) hudHeader.style.opacity = '1';
+        if (hudFooter) hudFooter.style.opacity = '1';
+      }
+
+      function updateCartUI() {
+        if (cartBadge) cartBadge.textContent = String(cart.length);
+        const total = cart.reduce((sum, item) => sum + item.price, 0);
+        if (cartTotalEl) cartTotalEl.textContent = `$${total}`;
+        if (!cartItemsEl) return;
+
+        if (cart.length === 0) {
+          cartItemsEl.innerHTML = '<p class="py-6 text-center font-mono-plaque text-xs text-stone-500">Your Collector Bag is empty. Click any framed image to select a print.</p>';
+          return;
+        }
+
+        cartItemsEl.innerHTML = cart
+          .map((item, i) => `
+            <div class="flex items-center justify-between gap-3 rounded-xl border border-stone-800 bg-zinc-950 p-3">
+              <div>
+                <p class="font-serif-editorial text-lg text-stone-100">${item.title}</p>
+                <p class="font-mono-plaque text-[9px] uppercase tracking-[0.14em] text-stone-400">${item.athlete} · ${item.size} · ${item.frame}</p>
+              </div>
+              <div class="flex items-center gap-3">
+                <span class="font-mono-plaque text-xs text-amber-200">$${item.price}</span>
+                <button data-remove-cart="${i}" class="rounded border border-stone-700 px-2 py-1 font-mono-plaque text-[9px] text-stone-400 hover:border-red-400 hover:text-red-300">✕</button>
+              </div>
+            </div>
+          `)
+          .join('');
+
+        cartItemsEl.querySelectorAll('[data-remove-cart]').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            cart.splice(Number(btn.dataset.removeCart), 1);
+            updateCartUI();
+          });
+        });
+      }
+
+      function addActivePrintToBag(openBagAfter = false) {
+        if (!activeInspect || activeInspect.type !== 'poster') return;
+        const inc = posterObjects[activeInspect.index].incident;
+        cart.push({
+          athlete: currentAthlete.name,
+          title: inc.title,
+          size: selectedSize,
+          frame: selectedFrame,
+          price: selectedPrice
+        });
+        updateCartUI();
+        showToast(`Added "${inc.score}" print to bag`);
+        if (openBagAfter) openModal(cartModal);
+      }
+
+      // =====================================================================
+      // 9. EVENT LISTENERS (CALM WALK + RELIABLE CLICK-TO-OPEN INCIDENT CARD)
+      // =====================================================================
+      document.querySelectorAll('.sport-tab').forEach((tab) => {
+        tab.addEventListener('click', () => {
+          activeSportFilter = tab.dataset.sport;
+          document.querySelectorAll('.sport-tab').forEach((t) => t.classList.toggle('active', t === tab));
+          renderRosterGrid();
+        });
+      });
+
+      rosterSearch?.addEventListener('input', renderRosterGrid);
+
+      document.getElementById('btn-enter-current')?.addEventListener('click', enterGallery);
+      document.getElementById('btn-random-athlete')?.addEventListener('click', () => {
+        const rand = ALL_ATHLETES[Math.floor(Math.random() * ALL_ATHLETES.length)];
+        buildMuseumScene(rand.id);
+        enterGallery();
+        showToast(`Entered ${rand.name}'s Wing`);
+      });
+
+      document.getElementById('btn-open-directory')?.addEventListener('click', () => {
+        closeInspect();
+        renderRosterGrid();
+        openModal(dirOverlay);
+      });
+
+      document.getElementById('btn-open-index')?.addEventListener('click', () => openModal(indexModal));
+      document.getElementById('btn-close-index')?.addEventListener('click', () => closeModal(indexModal));
+      document.getElementById('btn-open-cart')?.addEventListener('click', () => openModal(cartModal));
+      document.getElementById('btn-close-cart')?.addEventListener('click', () => closeModal(cartModal));
+
+      document.getElementById('btn-checkout')?.addEventListener('click', () => {
+        if (cart.length === 0) {
+          showToast('Add a print first');
+          return;
+        }
+        cart = [];
+        updateCartUI();
+        closeModal(cartModal);
+        showToast('Collector print reservation saved!');
+      });
+
+      // Print Option Pills
+      document.querySelectorAll('#size-options .option-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedSize = btn.dataset.size;
+          selectedPrice = Number(btn.dataset.price);
+          if (printPriceDisplay) printPriceDisplay.textContent = `$${selectedPrice}`;
+          document.querySelectorAll('#size-options .option-pill').forEach((b) => b.classList.toggle('active', b === btn));
+        });
+      });
+
+      document.querySelectorAll('#frame-options .option-pill').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          selectedFrame = btn.dataset.frame;
+          document.querySelectorAll('#frame-options .option-pill').forEach((b) => b.classList.toggle('active', b === btn));
+        });
+      });
+
+      document.getElementById('btn-add-to-bag')?.addEventListener('click', () => addActivePrintToBag(false));
+      document.getElementById('btn-buy-now')?.addEventListener('click', () => addActivePrintToBag(true));
+
+      // Calm Scroll Walk & Artifact Zoom
+      window.addEventListener('wheel', (e) => {
+        if (!hasEntered || !dirOverlay.classList.contains('overlay-hidden') || !indexModal.classList.contains('overlay-hidden') || !cartModal.classList.contains('overlay-hidden')) return;
+        if (activeInspect) {
+          if (activeInspect.type === 'artifact') {
+            const obj = artifactObjects[activeInspect.index];
+            const clamped = THREE.MathUtils.clamp(e.deltaY, -120, 120);
+            obj.zoomDist = THREE.MathUtils.clamp(obj.zoomDist + clamped * 0.0018, 0.85, 2.1);
+            if (artifactZoomSlider) artifactZoomSlider.value = obj.zoomDist.toFixed(2);
+          }
+          return;
+        }
+        const clampedDelta = THREE.MathUtils.clamp(e.deltaY, -120, 120);
+        targetSplineT = THREE.MathUtils.clamp(targetSplineT + clampedDelta * 0.000032, 0, 1);
+      }, { passive: true });
+
+      // Touch Swipe Walk
+      let touchY = 0;
+      window.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 1) touchY = e.touches[0].clientY;
+      }, { passive: true });
+      window.addEventListener('touchmove', (e) => {
+        if (!hasEntered || activeInspect || !dirOverlay.classList.contains('overlay-hidden') || e.touches.length !== 1) return;
+        const dy = touchY - e.touches[0].clientY;
+        touchY = e.touches[0].clientY;
+        targetSplineT = THREE.MathUtils.clamp(targetSplineT + THREE.MathUtils.clamp(dy, -80, 80) * 0.00018, 0, 1);
+      }, { passive: true });
+
+      // Keyboard Controls
+      window.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          if (!indexModal.classList.contains('overlay-hidden')) closeModal(indexModal);
+          else if (!cartModal.classList.contains('overlay-hidden')) closeModal(cartModal);
+          else if (activeInspect) closeInspect();
+          return;
+        }
+        if (!hasEntered || activeInspect || !dirOverlay.classList.contains('overlay-hidden')) return;
+        if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') keys.forward = true;
+        if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') keys.backward = true;
+      });
+
+      window.addEventListener('keyup', (e) => {
+        if (e.key === 'w' || e.key === 'W' || e.key === 'ArrowUp') keys.forward = false;
+        if (e.key === 's' || e.key === 'S' || e.key === 'ArrowDown') keys.backward = false;
+      });
+
+      // Pointer Down/Up for Clean Click Detection & 3D Artifact Rotation
+      let isDraggingArtifact = false;
+      let downX = 0, downY = 0, lastX = 0, lastY = 0;
+
+      renderer.domElement.addEventListener('pointerdown', (e) => {
+        downX = lastX = e.clientX;
+        downY = lastY = e.clientY;
+        if (activeInspect && activeInspect.type === 'artifact') {
+          isDraggingArtifact = true;
+        }
+      });
+
+      window.addEventListener('pointerup', (e) => {
+        isDraggingArtifact = false;
+        const moved = Math.hypot(e.clientX - downX, e.clientY - downY);
+        if (moved > 8) return; // Ignore drag gestures
+
+        if (!hasEntered || !dirOverlay.classList.contains('overlay-hidden') || !indexModal.classList.contains('overlay-hidden') || !cartModal.classList.contains('overlay-hidden')) return;
+
+        // Allow clicking directly on any framed image or 3D pedestal
+        mouseNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+        mouseNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(mouseNDC, camera);
+        const hits = raycaster.intersectObjects(clickableMeshes, false);
+        if (hits.length > 0 && hits[0].distance < 48) {
+          const { type, index } = hits[0].object.userData;
+          openInspect(type, index);
+        }
+      });
+
+      window.addEventListener('mousemove', (e) => {
+        if (isDraggingArtifact && activeInspect && activeInspect.type === 'artifact') {
+          const dx = e.clientX - lastX;
+          const dy = e.clientY - lastY;
+          lastX = e.clientX;
+          lastY = e.clientY;
+          const obj = artifactObjects[activeInspect.index];
+          obj.manualRotY += dx * 0.014;
+          obj.manualTiltX = THREE.MathUtils.clamp(obj.manualTiltX + dy * 0.006, -0.35, 0.35);
+          if (artifactRotateSlider) {
+            artifactRotateSlider.value = String(Math.round((((obj.manualRotY % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2)) / (Math.PI * 2) * 360));
+          }
+          return;
+        }
+
+        mouseNDC.x = (e.clientX / window.innerWidth) * 2 - 1;
+        mouseNDC.y = -(e.clientY / window.innerHeight) * 2 + 1;
+
+        if (!hasEntered || activeInspect || !dirOverlay.classList.contains('overlay-hidden')) {
+          if (hoverPrompt) hoverPrompt.style.opacity = '0';
+          return;
+        }
+
+        targetYaw = -mouseNDC.x * 0.44;
+        targetPitch = mouseNDC.y * 0.16;
+
+        raycaster.setFromCamera(mouseNDC, camera);
+        const hits = raycaster.intersectObjects(clickableMeshes, false);
+        if (hits.length > 0 && hits[0].distance < 48) {
+          hoveredTarget = hits[0].object.userData;
+          if (hoverPromptText) {
+            if (hoveredTarget.type === 'poster') {
+              const inc = posterObjects[hoveredTarget.index]?.incident;
+              hoverPromptText.textContent = `Click for Incident Card · #${String(hoveredTarget.index + 1).padStart(2, '0')} (${inc?.score || ''})`;
+            } else {
+              hoverPromptText.textContent = 'Click to Inspect 3D Artifact';
+            }
+          }
+          if (hoverPrompt) {
+            hoverPrompt.style.left = `${e.clientX}px`;
+            hoverPrompt.style.top = `${e.clientY - 28}px`;
+            hoverPrompt.style.opacity = '1';
+          }
+          document.body.style.cursor = 'pointer';
+        } else {
+          hoveredTarget = null;
+          if (hoverPrompt) hoverPrompt.style.opacity = '0';
+          document.body.style.cursor = 'default';
+        }
+      });
+
+      // Artifact Sliders
+      artifactRotateSlider?.addEventListener('input', (e) => {
+        if (activeInspect && activeInspect.type === 'artifact') {
+          artifactObjects[activeInspect.index].manualRotY = (Number(e.target.value) / 360) * Math.PI * 2;
+        }
+      });
+      artifactZoomSlider?.addEventListener('input', (e) => {
+        if (activeInspect && activeInspect.type === 'artifact') {
+          artifactObjects[activeInspect.index].zoomDist = Number(e.target.value);
+        }
+      });
+
+      // Card Hide / Show / Close / Prev / Next
+      document.getElementById('btn-hide-info')?.addEventListener('click', () => setInfoHidden(true));
+      document.getElementById('btn-show-info')?.addEventListener('click', () => setInfoHidden(false));
+      document.getElementById('btn-step-back')?.addEventListener('click', closeInspect);
+      document.getElementById('btn-step-back-float')?.addEventListener('click', closeInspect);
+
+      function stepExhibit(delta) {
+        const totalPosters = posterObjects.length;
+        const totalAll = totalPosters + artifactObjects.length;
+        let flatIdx = 0;
+        if (activeInspect) {
+          flatIdx = activeInspect.type === 'poster' ? activeInspect.index : totalPosters + activeInspect.index;
+          flatIdx = (flatIdx + delta + totalAll) % totalAll;
+        } else {
+          flatIdx = delta > 0 ? 0 : totalAll - 1;
+        }
+        if (flatIdx < totalPosters) openInspect('poster', flatIdx);
+        else openInspect('artifact', flatIdx - totalPosters);
+      }
+
+      document.getElementById('btn-prev-item')?.addEventListener('click', () => stepExhibit(-1));
+      document.getElementById('btn-next-item')?.addEventListener('click', () => stepExhibit(1));
+      document.getElementById('btn-nav-prev')?.addEventListener('click', () => stepExhibit(-1));
+      document.getElementById('btn-nav-next')?.addEventListener('click', () => stepExhibit(1));
+
+      // Wing Quick Jump
+      const WING_TARGETS = { hall: 0.03, vault: 0.77, rotunda: 0.99 };
+      wingButtons.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (activeInspect) closeInspect();
+          const t = WING_TARGETS[btn.dataset.wing];
+          if (t !== undefined) targetSplineT = t;
+        });
+      });
+
+      // Next Legend Button
+      document.getElementById('btn-next-athlete')?.addEventListener('click', () => {
+        const idx = ALL_ATHLETES.findIndex((a) => a.id === currentAthlete.id);
+        const next = ALL_ATHLETES[(idx + 1) % ALL_ATHLETES.length];
+        buildMuseumScene(next.id);
+        showToast(`Switched to ${next.name}`);
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      // =====================================================================
+      // 10. 60FPS ANIMATION LOOP
+      // =====================================================================
+      const clock = new THREE.Clock();
+
+      function updateZoneHUD(camZ) {
+        let wing = 'hall';
+        if (camZ > -79) {
+          if (zoneLabel) zoneLabel.textContent = '01 · 24-IMAGE INCIDENT HALL';
+          wing = 'hall';
+        } else if (camZ > -101) {
+          if (zoneLabel) zoneLabel.textContent = '02 · 3D ARTIFACT VAULT';
+          wing = 'vault';
+        } else {
+          if (zoneLabel) zoneLabel.textContent = '03 · LEGACY ROTUNDA';
+          wing = 'rotunda';
+        }
+        wingButtons.forEach((b) => b.classList.toggle('active', b.dataset.wing === wing));
+      }
+
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), 0.05);
+        const elapsed = clock.getElapsedTime();
+
+        if (hasEntered && !activeInspect && dirOverlay.classList.contains('overlay-hidden')) {
+          const speed = 0.025;
+          if (keys.forward) targetSplineT = THREE.MathUtils.clamp(targetSplineT + speed * dt, 0, 1);
+          if (keys.backward) targetSplineT = THREE.MathUtils.clamp(targetSplineT - speed * dt, 0, 1);
+        }
+
+        if (activeInspect) {
+          if (activeInspect.type === 'poster') {
+            const pObj = posterObjects[activeInspect.index];
+            if (pObj) {
+              camera.position.lerp(pObj.inspectPos, 1 - Math.exp(-5.5 * dt));
+              currentLookTarget.lerp(pObj.inspectLookAt, 1 - Math.exp(-6.5 * dt));
+              camera.lookAt(currentLookTarget);
+            }
+          } else {
+            const aObj = artifactObjects[activeInspect.index];
+            if (aObj) {
+              const dynamicPos = aObj.centerPos.clone().add(aObj.forwardDir.clone().multiplyScalar(aObj.zoomDist));
+              camera.position.lerp(dynamicPos, 1 - Math.exp(-6.0 * dt));
+              currentLookTarget.lerp(aObj.centerPos, 1 - Math.exp(-7.0 * dt));
+              camera.lookAt(currentLookTarget);
+            }
+          }
+        } else {
+          splineT += (targetSplineT - splineT) * (1 - Math.exp(-4.2 * dt));
+          const sp = walkSpline.getPointAt(splineT);
+          const vel = Math.abs(sp.z - prevCamZ) / Math.max(dt, 0.001);
+          prevCamZ = sp.z;
+
+          bobPhase += vel * dt * 2.0;
+          const walkBob = Math.sin(bobPhase) * Math.min(vel * 0.006, 0.022);
+          const idleBreath = Math.sin(elapsed * 1.3) * 0.006;
+
+          camera.position.lerp(new THREE.Vector3(sp.x, EYE_HEIGHT + walkBob + idleBreath, sp.z), 1 - Math.exp(-7 * dt));
+
+          currentYaw += (targetYaw - currentYaw) * (1 - Math.exp(-5 * dt));
+          currentPitch += (targetPitch - currentPitch) * (1 - Math.exp(-5 * dt));
+
+          const lookDir = new THREE.Vector3(Math.sin(currentYaw), Math.sin(currentPitch), -Math.cos(currentYaw));
+          currentLookTarget.lerp(camera.position.clone().add(lookDir.multiplyScalar(6)), 1 - Math.exp(-8 * dt));
+          camera.lookAt(currentLookTarget);
+        }
+
+        // Subtle volumetric cone highlight on inspected/hovered frame
+        posterObjects.forEach((pObj, idx) => {
+          const isIns = activeInspect?.type === 'poster' && activeInspect.index === idx;
+          const isHov = hoveredTarget?.type === 'poster' && hoveredTarget.index === idx;
+          const targetOp = isIns ? 0.068 : isHov ? 0.05 : 0.03;
+          pObj.coneMat.opacity += (targetOp - pObj.coneMat.opacity) * (1 - Math.exp(-6 * dt));
+        });
+
+        // 3D Artifact Turntable Spin + Zero-Glare Glass Fade
+        artifactObjects.forEach((aObj, idx) => {
+          const isIns = activeInspect?.type === 'artifact' && activeInspect.index === idx;
+          if (isIns) {
+            aObj.turntable.rotation.y += (aObj.manualRotY - aObj.turntable.rotation.y) * (1 - Math.exp(-8 * dt));
+            aObj.turntable.rotation.x += (aObj.manualTiltX - aObj.turntable.rotation.x) * (1 - Math.exp(-8 * dt));
+          } else {
+            aObj.turntable.rotation.y += dt * 0.45;
+            aObj.turntable.rotation.x += (0 - aObj.turntable.rotation.x) * (1 - Math.exp(-5 * dt));
+            aObj.manualRotY = aObj.turntable.rotation.y;
+          }
+          aObj.vitrineMat.opacity += ((isIns ? 0.0 : 0.14) - aObj.vitrineMat.opacity) * (1 - Math.exp(-8 * dt));
+        });
+
+        // Rotunda Monolith Halo & Floating Dust
+        if (haloRing) haloRing.rotation.z = elapsed * 0.25;
+        if (monolithGroup) monolithGroup.position.y = 2.55 + Math.sin(elapsed * 1.1) * 0.06;
+
+        const pAttr = dustGeo.attributes.position;
+        for (let i = 0; i < DUST_COUNT; i++) {
+          let y = pAttr.getY(i) + dustSpeed[i] * dt;
+          if (y > 5.8) y = 0.2;
+          pAttr.setY(i, y);
+        }
+        pAttr.needsUpdate = true;
+
+        if (hasEntered) updateZoneHUD(camera.position.z);
+        renderer.render(scene, camera);
+      }
+
+      // Initialize Default Virat Kohli 24-Image Wing & Start Loop
+      updateCartUI();
+      renderRosterGrid();
+      buildMuseumScene('cricket-virat-kohli');
+      animate();
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', initMuseum);
+    } else {
+      initMuseum();
+    }
+  </script>
+</body>
+</html>
